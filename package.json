@@ -9,5 +9,8 @@
   "scripts": {
     "build": "npm ci --prefix server",
     "start": "npm start --prefix server"
+  },
+  "devDependencies": {
+    "railway": "^3.26.0"
   }
 }
