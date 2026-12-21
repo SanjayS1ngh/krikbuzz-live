@@ -1,4 +1,6 @@
 import express from 'express';
+import { authRouter } from './routes/auth.js';
+import { matchesRouter } from './routes/matches.js';
 
 // Builds the Express app without starting it.
 // Keeping this separate from index.js lets tests import the app
@@ -6,12 +8,29 @@ import express from 'express';
 export function createApp() {
   const app = express();
 
-  // Parse JSON request bodies into req.body.
-  app.use(express.json());
+  // Parse JSON request bodies into req.body (max 10 KB: no huge payloads).
+  app.use(express.json({ limit: '10kb' }));
 
   // Contract: GET /api/health -> { "status": "ok" }
   app.get('/api/health', (req, res) => {
     res.json({ status: 'ok' });
+  });
+
+  app.use('/api/auth', authRouter);
+  app.use('/api/matches', matchesRouter);
+
+  // Unknown /api route -> JSON 404 (instead of Express's HTML page).
+  app.use('/api', (req, res) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+
+  // Error handler: Express 5 sends errors thrown in async routes here.
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    // Errors like malformed JSON carry their own 4xx status.
+    const status = err.status && err.status < 500 ? err.status : 500;
+    if (status === 500) console.error(err);
+    res.status(status).json({ error: status === 500 ? 'Internal server error' : err.message });
   });
 
   return app;

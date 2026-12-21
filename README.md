@@ -40,3 +40,25 @@ Then open http://localhost:3000/api/health. It should return `{"status":"ok"}`.
 | Method | Path | Status |
 |---|---|---|
 | GET | `/api/health` | ✅ done |
+| POST | `/api/auth/signup` `{email, password, name}` → `{token, user}` | ✅ done |
+| POST | `/api/auth/login` `{email, password}` → `{token, user}` | ✅ done |
+| GET | `/api/auth/me` (Bearer) → `{user}` | ✅ done |
+| POST | `/api/matches/:id/simulate` (admin only) | 🔒 guard done, simulator next |
+
+## Auth and roles
+
+- Passwords are stored as **bcrypt** hashes, never in plain text.
+- Login returns a **JWT** (`{ sub: userId, role }`, HS256, 7 days) sent as `Authorization: Bearer <token>`.
+- `requireAuth` → 401 if the token is missing, invalid or expired. `requireRole('admin')` → 403 for fans.
+- **Signup always creates a fan.** The only admin is created by the server at startup from the
+  `ADMIN_EMAIL` / `ADMIN_PASSWORD` environment variables. There is no API to become admin.
+- Unknown email and wrong password return the same 401 message, and take the same time.
+
+## Tests
+
+Tests use a separate `krikbuzz_test` database, never the real one.
+
+```bash
+cd server
+TEST_DATABASE_URL=postgresql://... npm test
+```

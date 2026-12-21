@@ -1,0 +1,33 @@
+import pg from 'pg';
+
+// One shared connection pool for the whole server.
+// A pool keeps a few open connections and reuses them, which is much
+// faster than opening a new database connection for every request.
+let pool;
+
+export function getPool() {
+  if (!pool) {
+    if (!process.env.DATABASE_URL) {
+      throw new Error('DATABASE_URL is not set');
+    }
+    pool = new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 10, // at most 10 connections open at once
+    });
+  }
+  return pool;
+}
+
+// Shortcut: run one SQL statement. Always pass values as params
+// ($1, $2 ...) so pg escapes them. Never build SQL by joining strings:
+// that is how SQL injection happens.
+export function query(text, params) {
+  return getPool().query(text, params);
+}
+
+export async function closePool() {
+  if (pool) {
+    await pool.end();
+    pool = undefined;
+  }
+}
