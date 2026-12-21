@@ -3,6 +3,8 @@
 A real-time cricket match centre: live scoreboard, ball-by-ball feed, over predictions,
 leaderboard, fan chat and "Ask the match", driven by an always-live simulated match (`demo`).
 
+**Live:** https://server-production-057d89c0.up.railway.app ([health check](https://server-production-057d89c0.up.railway.app/api/health))
+
 > Work in progress. This README grows as each feature lands.
 
 ## Stack
