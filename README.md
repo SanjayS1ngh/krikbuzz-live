@@ -60,5 +60,12 @@ Tests use a separate `krikbuzz_test` database, never the real one.
 
 ```bash
 cd server
-TEST_DATABASE_URL=postgresql://... npm test
+npm run test:railway                          # uses the Railway Postgres (needs `railway login`)
+TEST_DATABASE_URL=postgresql://... npm test   # or any Postgres you choose
+```
+
+Live smoke test against a running server:
+
+```bash
+node scripts/smoke-auth.mjs https://server-production-057d89c0.up.railway.app
 ```
