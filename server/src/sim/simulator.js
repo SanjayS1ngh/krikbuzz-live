@@ -1,0 +1,104 @@
+import { applyBall, newInnings } from '../cricket/engine.js';
+import { chooseBowler, randomOutcome } from '../cricket/outcomes.js';
+import { replayInnings } from '../cricket/replay.js';
+import { getMatch, inningsBalls, insertBall, lastBall, publicBall } from '../db/balls.js';
+import { bus } from '../events.js';
+
+// Drives one match forever: every intervalMs it invents a delivery, applies
+// the cricket rules, saves the ball with the next seq, and announces it on the bus.
+// When an innings ends the next one starts; after two innings a new game starts,
+// so the demo match never stops and seq keeps rising.
+export class Simulator {
+  constructor({ matchId, intervalMs, oversPerInnings, rng = Math.random }) {
+    this.matchId = matchId;
+    this.intervalMs = intervalMs;
+    this.oversPerInnings = oversPerInnings;
+    this.rng = rng;
+    this.timer = null;
+    this.queue = Promise.resolve(); // steps run one at a time, never overlapping
+  }
+
+  // Load where the match stands from the database (survives restarts).
+  async init() {
+    this.match = await getMatch(this.matchId);
+    if (!this.match) throw new Error(`Match ${this.matchId} not found`);
+
+    const last = await lastBall(this.matchId);
+    this.seq = last ? last.seq : 0;
+    this.lastRow = last;
+
+    if (!last) {
+      this.state = this.inningsAfter(null);
+    } else if (last.innings_complete) {
+      this.state = this.inningsAfter(last);
+    } else {
+      // Mid-innings: replay this innings' balls to rebuild batters, bowlers, strike.
+      const rows = await inningsBalls(this.matchId, last.innings);
+      this.state = replayInnings(rows, this.oversPerInnings);
+    }
+  }
+
+  // The innings that follows `last` (or the very first one).
+  inningsAfter(last) {
+    const innings = last ? last.innings + 1 : 1;
+    const { team_a: a, team_b: b } = this.match;
+    if (innings % 2 === 0) {
+      // Second innings of a game: the other side chases first innings + 1.
+      return newInnings({
+        innings,
+        battingTeam: last.bowling_team,
+        bowlingTeam: last.batting_team,
+        target: last.total_runs + 1,
+        oversPerInnings: this.oversPerInnings,
+      });
+    }
+    // First innings of a new game: teams take turns to bat first.
+    const game = (innings + 1) / 2;
+    const [bat, bowl] = game % 2 === 1 ? [a, b] : [b, a];
+    return newInnings({ innings, battingTeam: bat, bowlingTeam: bowl, oversPerInnings: this.oversPerInnings });
+  }
+
+  // Bowl one ball. `forced` (optional) fixes the outcome, e.g. { runsBat: 6 }.
+  // Calls are queued so the timer and an admin request can't bowl at once.
+  step(forced) {
+    const run = this.queue.then(() => this.bowl(forced));
+    this.queue = run.catch(() => {}); // a failed step must not block later ones
+    return run;
+  }
+
+  async bowl(forced) {
+    if (this.state.complete) this.state = this.inningsAfter(this.lastRow);
+
+    // A forced outcome replaces the random one completely (no mixing).
+    const outcome = forced
+      ? { runsBat: 0, extraType: null, extraRuns: 0, wicket: null, ...forced }
+      : randomOutcome(this.rng);
+    const delivery = { ...outcome, bowler: chooseBowler(this.state) };
+    const { state, ball } = applyBall(this.state, delivery);
+
+    // Save first; only move on once the ball is safely stored.
+    const row = await insertBall(this.matchId, this.seq + 1, ball);
+    this.seq = row.seq;
+    this.state = state;
+    this.lastRow = row;
+
+    const message = publicBall(row);
+    bus.emit('ball', message);
+    return message;
+  }
+
+  start() {
+    if (this.timer) return;
+    this.timer = setInterval(() => {
+      this.step().catch((err) => console.error('Simulator step failed:', err.message));
+    }, this.intervalMs);
+  }
+
+  stop() {
+    clearInterval(this.timer);
+    this.timer = null;
+  }
+}
+
+// The simulators running in THIS server instance (only on the leader).
+export const simulators = new Map();

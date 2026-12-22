@@ -43,7 +43,23 @@ Then open http://localhost:3000/api/health. It should return `{"status":"ok"}`.
 | POST | `/api/auth/signup` `{email, password, name}` → `{token, user}` | ✅ done |
 | POST | `/api/auth/login` `{email, password}` → `{token, user}` | ✅ done |
 | GET | `/api/auth/me` (Bearer) → `{user}` | ✅ done |
-| POST | `/api/matches/:id/simulate` (admin only) | 🔒 guard done, simulator next |
+| GET | `/api/matches` → `{matches}` | ✅ done |
+| GET | `/api/matches/:id` → `{match, scorecard}` | ✅ done |
+| GET | `/api/matches/:id/balls?since=<seq>` → `{balls, hasMore}` | ✅ done |
+| POST | `/api/matches/:id/simulate` (admin only), optional `{delivery:{runsBat:6}}` | ✅ done |
+
+## Live feed and the demo match
+
+- A **simulator** plays the match `demo` forever: one ball every 2.5 s (contract: at least one per 3 s),
+  20-over innings, the second side chasing the first total + 1, then a new game. `seq` never resets.
+- Every delivery is stored in `balls` with its **seq** and the **score after that ball**
+  (runs, wickets, legal balls, target), so the scoreboard is correct to the ball.
+- **Wides and no-balls are not legal balls**: overs and run rate count legal balls only.
+- The rules live in one pure function, `applyBall(state, delivery)` in `src/cricket/engine.js`,
+  unit-tested in `tests/engine.test.js`. The scorecard is rebuilt with the same function.
+- After a restart the simulator replays the current innings from the database and carries on.
+- Only one server instance runs the simulator: it must hold a Postgres **advisory lock** (leader election).
+  If that instance dies, the lock frees and another takes over.
 
 ## Auth and roles
 

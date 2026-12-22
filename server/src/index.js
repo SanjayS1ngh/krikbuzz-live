@@ -1,9 +1,14 @@
 import { createApp } from './app.js';
 import { migrate } from './db/migrate.js';
+import { closePool } from './db/pool.js';
 import { seedAdmin } from './auth/seedAdmin.js';
+import { config } from './config.js';
+import { Simulator, simulators } from './sim/simulator.js';
+import { startLeaderElection } from './sim/leader.js';
 
 // Railway (and most hosts) tell us which port to use via PORT.
 const PORT = Number(process.env.PORT) || 3000;
+const SIMULATOR_LOCK_ID = 727002;
 
 async function main() {
   // Make sure the database tables exist before accepting any request.
@@ -11,8 +16,42 @@ async function main() {
   await seedAdmin();
 
   const app = createApp();
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`Krikbuzz server listening on http://localhost:${PORT}`);
+  });
+
+  // Only the instance that wins the lock runs the demo match simulator.
+  let election = null;
+  if (config.simulatorEnabled) {
+    election = startLeaderElection({
+      lockId: SIMULATOR_LOCK_ID,
+      onElected: async () => {
+        const sim = new Simulator({
+          matchId: 'demo',
+          intervalMs: config.ballIntervalMs,
+          oversPerInnings: config.oversPerInnings,
+        });
+        await sim.init();
+        simulators.set('demo', sim);
+        sim.start();
+        console.log(`Simulator leader: demo match running from seq ${sim.seq}`);
+      },
+      onLost: () => {
+        simulators.get('demo')?.stop();
+        simulators.delete('demo');
+      },
+    });
+  }
+
+  // On deploy Railway sends SIGTERM to the old instance. Stop bowling and
+  // release the lock straight away so the new instance takes over quickly.
+  process.on('SIGTERM', async () => {
+    console.log('SIGTERM: shutting down');
+    for (const sim of simulators.values()) sim.stop();
+    await election?.stop();
+    server.close();
+    await closePool();
+    process.exit(0);
   });
 }
 

@@ -13,6 +13,7 @@ export function getPool() {
     pool = new pg.Pool({
       connectionString: process.env.DATABASE_URL,
       max: 10, // at most 10 connections open at once
+      keepAlive: true, // the simulator's lock connection stays open for hours
     });
   }
   return pool;
