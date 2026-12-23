@@ -81,6 +81,7 @@ export function attachHub(server, { heartbeatMs = HEARTBEAT_MS } = {}) {
   async function catchUp(client) {
     client.catchingUp = true;
     for (;;) {
+      const announced = client.newestSeq; // what this read is certain to include
       const { rows, hasMore } = await ballsSince(client.matchId, client.lastSeq, REPLAY_PAGE);
       for (const row of rows) {
         client.lastSeq = row.seq;
@@ -91,7 +92,11 @@ export function attachHub(server, { heartbeatMs = HEARTBEAT_MS } = {}) {
       }
       if (client.ws.readyState !== client.ws.OPEN) return;
       if (!hasMore && client.lastSeq >= client.newestSeq) break;
-      if (rows.length === 0) throw new Error(`ball ${client.newestSeq} announced but not stored`);
+      // Nothing new, although a ball announced BEFORE this read should be in it: something is
+      // wrong. (A ball announced DURING the read may have just missed it: go round again.)
+      if (rows.length === 0 && client.lastSeq < announced) {
+        throw new Error(`ball ${announced} announced but not stored`);
+      }
     }
     client.catchingUp = false; // same tick as the check above: no ball can sneak in between
   }
