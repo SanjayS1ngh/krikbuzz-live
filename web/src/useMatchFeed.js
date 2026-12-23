@@ -1,0 +1,138 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api } from './api.js';
+import { addBalls, newMatchState } from './matchState.js';
+
+// Keeps one match up to date:
+//   1. Load the current game's balls over HTTP.
+//   2. Open the WebSocket with since=<last seq>, and add each ball as it arrives.
+//   3. If the connection drops, reconnect with the last seq we have. The server
+//      replays what we missed, in order, so no ball is lost.
+
+const SILENCE_MS = 10_000; // balls come every 2.5 s, so 10 s of silence = a dead connection
+const LONG_GAP_MS = 120_000; // away this long: load the current game afresh instead of replaying
+const MAX_RETRY_MS = 8_000;
+
+export function useMatchFeed(matchId) {
+  const [status, setStatus] = useState('loading'); // loading | ready | error
+  const [connection, setConnection] = useState('connecting'); // connecting | live | reconnecting
+  const [match, setMatch] = useState(null);
+  const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0); // changing it starts everything again
+
+  useEffect(() => {
+    let stopped = false;
+    let ws = null;
+    let state = null; // the latest match state, readable from socket callbacks
+    let lastHeard = 0; // when we last got a ball (or the full game)
+    let openedAt = 0; // when we last tried to connect
+    let retries = 0;
+    let retryTimer = null;
+
+    async function load() {
+      const { match: info } = await api(`/matches/${matchId}`);
+      let next = newMatchState(info.oversPerInnings);
+      if (info.gameStartSeq !== null) {
+        let since = info.gameStartSeq - 1;
+        for (let more = true; more && !stopped; ) {
+          const page = await api(`/matches/${matchId}/balls?since=${since}`);
+          next = addBalls(next, page.balls);
+          since = next.lastSeq;
+          more = page.hasMore;
+        }
+      }
+      return next;
+    }
+
+    async function start() {
+      clearTimeout(retryTimer);
+      closeSocket();
+      try {
+        if (!state || Date.now() - lastHeard > LONG_GAP_MS) {
+          const loaded = await load();
+          if (stopped) return;
+          state = loaded;
+          lastHeard = Date.now();
+          setMatch(state);
+          setStatus('ready');
+        }
+        openSocket();
+      } catch (err) {
+        if (stopped) return;
+        if (state) return retryLater(); // keep the last score on screen and keep trying
+        setError(err.message);
+        setStatus('error');
+      }
+    }
+
+    function openSocket() {
+      openedAt = Date.now();
+      const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${scheme}://${location.host}/ws?matchId=${matchId}&since=${state.lastSeq}`);
+      ws.onopen = () => {
+        lastHeard = Date.now();
+        setConnection('live');
+      };
+      ws.onmessage = (event) => {
+        const message = JSON.parse(event.data);
+        lastHeard = Date.now();
+        retries = 0;
+        if (message.type === 'ball') {
+          state = addBalls(state, [message]);
+          setMatch(state);
+        }
+      };
+      ws.onclose = retryLater;
+    }
+
+    function closeSocket() {
+      if (!ws) return;
+      ws.onopen = ws.onmessage = ws.onclose = null; // a dead socket must not trigger another retry
+      ws.close();
+      ws = null;
+    }
+
+    // Wait longer after each failure, plus a random bit, so thousands of fans
+    // who dropped together don't all come back in the same instant.
+    function retryLater() {
+      if (stopped) return;
+      setConnection('reconnecting');
+      const wait = Math.min(500 * 2 ** retries, MAX_RETRY_MS);
+      retries += 1;
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(start, wait / 2 + Math.random() * (wait / 2));
+    }
+
+    // A phone that loses signal often gets no "closed" event, so watch for silence.
+    const watchdog = setInterval(() => {
+      if (ws && Date.now() - Math.max(lastHeard, openedAt) > SILENCE_MS) {
+        closeSocket();
+        retryLater();
+      }
+    }, 2000);
+
+    // Back online, or back to this tab: don't wait for the timer.
+    function wake() {
+      if (document.visibilityState !== 'visible' || !state) return;
+      const healthy = ws?.readyState === WebSocket.OPEN && Date.now() - lastHeard < SILENCE_MS;
+      if (healthy || ws?.readyState === WebSocket.CONNECTING) return;
+      retries = 0;
+      start();
+    }
+    window.addEventListener('online', wake);
+    document.addEventListener('visibilitychange', wake);
+
+    setStatus('loading');
+    start();
+    return () => {
+      stopped = true;
+      clearTimeout(retryTimer);
+      clearInterval(watchdog);
+      closeSocket();
+      window.removeEventListener('online', wake);
+      document.removeEventListener('visibilitychange', wake);
+    };
+  }, [matchId, attempt]);
+
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { status, connection, match, error, retry };
+}

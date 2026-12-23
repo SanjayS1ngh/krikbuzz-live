@@ -20,20 +20,33 @@ leaderboard, fan chat and "Ask the match", driven by an always-live simulated ma
 
 ```
 server/   API, WebSocket hub, ball simulator, AI
-web/      React client (coming soon)
+web/      React client: live scoreboard, ball-by-ball feed, scorecard, login
+scripts/  Checks to run against the live link
 ```
 
 ## Run locally
 
-Requires Node 22 or newer.
+Requires Node 22 or newer, and `railway login` (or your own Postgres in `server/.env`).
 
 ```bash
+npm run build                    # installs everything and builds the web app
 cd server
-npm install
-npm run dev
+npm run dev:railway              # uses a separate krikbuzz_dev database, never the live match
 ```
 
-Then open http://localhost:3000/api/health. It should return `{"status":"ok"}`.
+Then open http://localhost:3000. With your own Postgres, use `npm run dev` instead.
+To see web changes as you type, also run `npm run dev` in `web/` and open http://localhost:5173.
+
+## Web app
+
+- Express serves the built app, so the site, API and WebSocket share one address (no CORS).
+- `web/src/useMatchFeed.js` loads the current game over HTTP, then opens the WebSocket with the last `seq`.
+  If the connection drops or goes silent for 10 s it reconnects from the last `seq`, waiting longer
+  (with a random part) after each failure so fans don't all return at the same instant.
+- `web/src/matchState.js` works out every figure from the balls with the **same rules engine as the server**
+  (`server/src/cricket/engine.js`), so the scorecard needs no extra requests and can't disagree.
+- Accessibility: keyboard tabs, focus kept inside the login dialog, 44 px buttons, reduced motion,
+  and screen readers hear wickets, boundaries and results rather than every ball.
 
 ## API contract
 
@@ -88,6 +101,7 @@ Tests use separate databases (`krikbuzz_test_1` to `krikbuzz_test_4`, one per pa
 
 ```bash
 cd server
+npm test --prefix ../web                      # web app logic, no database needed
 npm run test:railway                          # uses the Railway Postgres (needs `railway login`)
 TEST_DATABASE_URL=postgresql://... npm test   # or any Postgres you choose
 ```

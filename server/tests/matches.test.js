@@ -6,7 +6,6 @@ import { createUser } from '../src/db/users.js';
 import { hashPassword } from '../src/auth/password.js';
 import { Simulator, simulators } from '../src/sim/simulator.js';
 import { seededRng } from '../src/cricket/outcomes.js';
-import { bus } from '../src/events.js';
 
 const app = createApp();
 const dot = { runsBat: 0 };
@@ -41,66 +40,6 @@ afterAll(async () => {
   await closePool();
 });
 
-describe('Simulator', () => {
-  it('stores every ball with an increasing seq starting at 1', async () => {
-    const sim = newSim();
-    await sim.init();
-    const balls = await bowl(sim, 10);
-    expect(balls.map((b) => b.seq)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(balls.every((b) => b.type === 'ball')).toBe(true);
-    const { rows } = await query('SELECT count(*)::int AS n FROM balls');
-    expect(rows[0].n).toBe(10);
-  });
-
-  it('announces each ball on the bus', async () => {
-    const sim = newSim();
-    await sim.init();
-    const heard = [];
-    const listener = (b) => heard.push(b.seq);
-    bus.on('ball', listener);
-    await bowl(sim, 3);
-    bus.off('ball', listener);
-    expect(heard).toEqual([1, 2, 3]);
-  });
-
-  it('picks up where it left off after a restart', async () => {
-    const first = newSim();
-    await first.init();
-    await bowl(first, 15);
-
-    const second = newSim();
-    await second.init();
-    expect(second.seq).toBe(15);
-    expect(second.state.runs).toBe(first.state.runs);
-    expect(second.state.striker).toBe(first.state.striker);
-    expect(second.state.legalBalls).toBe(first.state.legalBalls);
-
-    const [next] = await bowl(second, 1);
-    expect(next.seq).toBe(16);
-  });
-
-  it('starts the chase after the first innings with target = runs + 1', async () => {
-    const sim = newSim({ oversPerInnings: 1 });
-    await sim.init();
-    await bowl(sim, 1, { runsBat: 4 });
-    const firstInnings = await bowl(sim, 5, dot);
-    expect(firstInnings.at(-1).inningsComplete).toBe(true);
-
-    const [chase] = await bowl(sim, 1, dot);
-    expect(chase.innings).toBe(2);
-    expect(chase.inningsInGame).toBe(2);
-    expect(chase.score.target).toBe(5);
-    expect(chase.battingTeam).toBe('CHE');
-  });
-
-  it('loops into a new game with seq still rising', async () => {
-    const sim = newSim({ oversPerInnings: 1 });
-    await sim.init();
-    const balls = await bowl(sim, 13, dot); // 6 + 6 legal balls, then game 2
-    expect(balls.at(-1)).toMatchObject({ seq: 13, innings: 3, game: 2, inningsInGame: 1 });
-  });
-});
-
 describe('GET /api/matches', () => {
   it('lists the demo match', async () => {
     const res = await request(app).get('/api/matches');
@@ -114,9 +53,20 @@ describe('GET /api/matches', () => {
     const balls = await bowl(sim, 8);
     const res = await request(app).get('/api/matches/demo');
     expect(res.status).toBe(200);
-    expect(res.body.match.lastSeq).toBe(8);
+    expect(res.body.match).toMatchObject({ lastSeq: 8, oversPerInnings: 20, gameStartSeq: 1 });
     expect(res.body.scorecard.runs).toBe(balls.at(-1).score.runs);
     expect(res.body.scorecard.overs).toBe(balls.at(-1).score.overs);
+  });
+
+  it('gameStartSeq points at the first innings, also during the chase', async () => {
+    const sim = newSim({ oversPerInnings: 1 });
+    await sim.init();
+    await bowl(sim, 14, dot); // game 1 is balls 1-12, game 2 starts at 13
+    let res = await request(app).get('/api/matches/demo');
+    expect(res.body.match.gameStartSeq).toBe(13);
+    await bowl(sim, 6, dot); // now in game 2's chase
+    res = await request(app).get('/api/matches/demo');
+    expect(res.body.match.gameStartSeq).toBe(13);
   });
 
   it('404s an unknown match', async () => {

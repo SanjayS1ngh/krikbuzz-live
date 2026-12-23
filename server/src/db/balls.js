@@ -45,6 +45,15 @@ export async function lastBall(matchId) {
   return rows[0] || null;
 }
 
+// The seq of the first ball of an innings, or null if it hasn't started.
+export async function inningsStartSeq(matchId, innings) {
+  const { rows } = await query(
+    'SELECT seq FROM balls WHERE match_id = $1 AND innings = $2 ORDER BY seq LIMIT 1',
+    [matchId, innings],
+  );
+  return rows[0]?.seq ?? null;
+}
+
 export async function inningsBalls(matchId, innings) {
   const { rows } = await query(
     'SELECT * FROM balls WHERE match_id = $1 AND innings = $2 ORDER BY seq',

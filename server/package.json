@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env src/index.js",
     "start": "node --env-file-if-exists=.env src/index.js",
+    "dev:railway": "railway run --service Postgres -- node --watch scripts/dev-railway.js",
     "test": "vitest run",
     "test:railway": "railway run --service Postgres -- vitest run"
   },

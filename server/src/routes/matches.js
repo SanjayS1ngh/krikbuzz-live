@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../auth/middleware.js';
-import { ballsSince, getMatch, inningsBalls, lastBall, listMatches, publicBall } from '../db/balls.js';
+import {
+  ballsSince, getMatch, inningsBalls, inningsStartSeq, lastBall, listMatches, publicBall,
+} from '../db/balls.js';
 import { replayInnings } from '../cricket/replay.js';
 import { oversString } from '../cricket/engine.js';
 import { TEAMS } from '../cricket/teams.js';
@@ -19,6 +21,7 @@ function matchSummary(match, last) {
     title: match.title,
     teams: [teamInfo(match.team_a), teamInfo(match.team_b)],
     live: true,
+    oversPerInnings: config.oversPerInnings,
     lastSeq: last ? last.seq : 0,
     current: last ? publicBall(last) : null,
   };
@@ -44,7 +47,11 @@ matchesRouter.get('/', async (req, res) => {
 matchesRouter.get('/:id', loadMatch, async (req, res) => {
   const last = await lastBall(req.match.id);
   const scorecard = last ? buildScorecard(await inningsBalls(req.match.id, last.innings)) : null;
-  res.json({ match: matchSummary(req.match, last), scorecard });
+  // Where the current game began. The web app loads the balls from here, so it
+  // can show both innings and work out every batter's and bowler's figures.
+  const firstInnings = last && (last.innings % 2 === 1 ? last.innings : last.innings - 1);
+  const gameStartSeq = last ? await inningsStartSeq(req.match.id, firstInnings) : null;
+  res.json({ match: { ...matchSummary(req.match, last), gameStartSeq }, scorecard });
 });
 
 // Contract: GET /api/matches/:id/balls?since=<seq> -> { balls: [...] }

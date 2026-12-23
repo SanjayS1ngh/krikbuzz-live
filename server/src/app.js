@@ -1,6 +1,10 @@
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { authRouter } from './routes/auth.js';
 import { matchesRouter } from './routes/matches.js';
+
+// The built React app (npm run build in web/). Same address as the API, so no CORS.
+const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
 // Builds the Express app without starting it.
 // Keeping this separate from index.js lets tests import the app
@@ -23,6 +27,11 @@ export function createApp() {
   app.use('/api', (req, res) => {
     res.status(404).json({ error: 'Not found' });
   });
+
+  // The web app. Files in /assets have a hash in their name, so browsers can keep
+  // them forever; index.html must be re-checked so a new deploy shows up at once.
+  app.use('/assets', express.static(`${WEB_DIST}/assets`, { immutable: true, maxAge: '1y', fallthrough: false }));
+  app.use(express.static(WEB_DIST));
 
   // Error handler: Express 5 sends errors thrown in async routes here.
   // eslint-disable-next-line no-unused-vars
