@@ -5,6 +5,7 @@ import { seedAdmin } from './auth/seedAdmin.js';
 import { config } from './config.js';
 import { Simulator, simulators } from './sim/simulator.js';
 import { startLeaderElection } from './sim/leader.js';
+import { attachHub } from './ws/hub.js';
 
 // Railway (and most hosts) tell us which port to use via PORT.
 const PORT = Number(process.env.PORT) || 3000;
@@ -20,11 +21,15 @@ async function main() {
     console.log(`Krikbuzz server listening on http://localhost:${PORT}`);
   });
 
+  // WebSockets share the same port: /ws upgrades the HTTP connection.
+  const hub = attachHub(server);
+
   // Only the instance that wins the lock runs the demo match simulator.
   let election = null;
   if (config.simulatorEnabled) {
     election = startLeaderElection({
       lockId: SIMULATOR_LOCK_ID,
+      retryMs: 1000, // take over within a second or so when the old leader stops
       onElected: async () => {
         const sim = new Simulator({
           matchId: 'demo',
@@ -49,6 +54,7 @@ async function main() {
     console.log('SIGTERM: shutting down');
     for (const sim of simulators.values()) sim.stop();
     await election?.stop();
+    hub.close(); // tells every fan to reconnect; they resume from their last seq
     server.close();
     await closePool();
     process.exit(0);

@@ -47,6 +47,18 @@ Then open http://localhost:3000/api/health. It should return `{"status":"ok"}`.
 | GET | `/api/matches/:id` → `{match, scorecard}` | ✅ done |
 | GET | `/api/matches/:id/balls?since=<seq>` → `{balls, hasMore}` | ✅ done |
 | POST | `/api/matches/:id/simulate` (admin only), optional `{delivery:{runsBat:6}}` | ✅ done |
+| WS | `/ws?matchId=<id>&since=<seq>` → every ball as `{"type":"ball","seq":...}` | ✅ done |
+
+## Realtime (WebSocket)
+
+- The hub (`server/src/ws/hub.js`) remembers `lastSeq` for each fan and only ever sends ball `lastSeq + 1` next.
+- **Reconnect replay:** the fan joins the room first, then the hub sends every stored ball after `since`, in order,
+  then goes live. A ball bowled during the replay is picked up before the switch, so nothing is lost or repeated.
+- **Gaps heal themselves:** a ball is saved before it is announced, so if an announcement was missed the hub
+  reads the missing balls from the database.
+- No `since` means "from now". An unknown match is refused with 404, a bad `since` with 400.
+- Pings every 30 s remove dead connections. A fan too slow to keep up is dropped and resumes from its last seq.
+- Limit today: balls are announced inside one server process. Two instances need Redis pub/sub (G1).
 
 ## Live feed and the demo match
 
@@ -72,7 +84,7 @@ Then open http://localhost:3000/api/health. It should return `{"status":"ok"}`.
 
 ## Tests
 
-Tests use a separate `krikbuzz_test` database, never the real one.
+Tests use separate databases (`krikbuzz_test_1` to `krikbuzz_test_4`, one per parallel worker), never the real one.
 
 ```bash
 cd server
@@ -84,4 +96,6 @@ Live smoke test against a running server:
 
 ```bash
 node scripts/smoke-auth.mjs https://server-production-057d89c0.up.railway.app
+node scripts/check-feed.mjs https://server-production-057d89c0.up.railway.app
+node scripts/load-test-ws.mjs https://server-production-057d89c0.up.railway.app   # 50 fans + a reconnect
 ```

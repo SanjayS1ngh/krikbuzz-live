@@ -89,9 +89,11 @@ export class Simulator {
 
   start() {
     if (this.timer) return;
-    this.timer = setInterval(() => {
+    const tick = () => {
       this.step().catch((err) => console.error('Simulator step failed:', err.message));
-    }, this.intervalMs);
+    };
+    tick(); // bowl at once, so taking over from another server leaves no long gap
+    this.timer = setInterval(tick, this.intervalMs);
   }
 
   stop() {

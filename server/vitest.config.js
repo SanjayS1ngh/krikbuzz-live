@@ -1,11 +1,12 @@
 import { defineConfig } from 'vitest/config';
+import { TEST_WORKERS } from './tests/testDb.js';
 
 export default defineConfig({
   test: {
     globalSetup: ['tests/globalSetup.js'],
     setupFiles: ['tests/setupEnv.js'],
-    // Test files share one database, so run them one at a time.
-    fileParallelism: false,
+    // One database per worker, so test files can safely run in parallel.
+    maxWorkers: TEST_WORKERS,
     testTimeout: 15000,
   },
 });

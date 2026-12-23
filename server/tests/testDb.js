@@ -1,6 +1,10 @@
 // Works out which database the tests use.
-// Tests NEVER use the real database: they use a separate one named krikbuzz_test
-// on the same Postgres server. TEST_DATABASE_URL overrides this completely.
+// Tests NEVER use the real database. Each test worker gets its own database on
+// the same Postgres server (krikbuzz_test_1, krikbuzz_test_2, ...), so test files
+// can run at the same time without touching each other's rows.
+// TEST_DATABASE_URL overrides this: one database, so one worker.
+
+export const TEST_WORKERS = process.env.TEST_DATABASE_URL ? 1 : 4;
 
 export function baseUrl() {
   const url = process.env.DATABASE_PUBLIC_URL || process.env.DATABASE_URL;
@@ -12,9 +16,13 @@ export function baseUrl() {
   return url;
 }
 
-export function testDbUrl() {
+export function testDbName(worker) {
+  return `krikbuzz_test_${worker}`;
+}
+
+export function testDbUrl(worker) {
   if (process.env.TEST_DATABASE_URL) return process.env.TEST_DATABASE_URL;
   const url = new URL(baseUrl());
-  url.pathname = '/krikbuzz_test';
+  url.pathname = `/${testDbName(worker)}`;
   return url.toString();
 }
