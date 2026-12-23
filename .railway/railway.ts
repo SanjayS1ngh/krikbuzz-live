@@ -13,7 +13,9 @@ export default defineRailway(() => {
     // Auto-deploy from GitHub on every push to the default branch.
     source: github("SanjayS1ngh/krikbuzz-live"),
     build: { buildCommand: "npm run build", buildEnvironment: "V3", builder: "RAILPACK" },
-    start: "npm start",
+    // node directly, not "npm start": npm swallows the stop signal (SIGTERM),
+    // so our clean shutdown (release the simulator lock, tell fans to reconnect) never ran.
+    start: "node server/src/index.js",
     // Railway only routes traffic to a new deploy once this returns 200.
     healthcheck: "/api/health",
     healthcheckTimeout: 60,
