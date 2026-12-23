@@ -45,6 +45,10 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
   (with a random part) after each failure so fans don't all return at the same instant.
 - `web/src/matchState.js` works out every figure from the balls with the **same rules engine as the server**
   (`server/src/cricket/engine.js`), so the scorecard needs no extra requests and can't disagree.
+- `web/src/stage/` draws the batter on strike and the bowler as 3D figures (three.js, built from simple shapes,
+  no downloaded models). They follow the cursor, can be picked up, and act out each live ball. The figures are
+  original characters. The 3D file loads after the score, pauses off screen, lowers its resolution on slow
+  devices, respects reduced motion, and is skipped where 3D isn't available.
 - Accessibility: keyboard tabs, focus kept inside the login dialog, 44 px buttons, reduced motion,
   and screen readers hear wickets, boundaries and results rather than every ball.
 

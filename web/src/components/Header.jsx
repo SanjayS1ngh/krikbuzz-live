@@ -6,7 +6,7 @@ export function Header() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   return (
-    <header className="topbar">
+    <header className="topbar-wrap"><div className="topbar">
       <p className="brand"><img src="/favicon.svg" alt="" width="24" height="24" />Krikbuzz Live</p>
       {user ? (
         <div className="account">
@@ -17,6 +17,6 @@ export function Header() {
         <button className="button quiet" onClick={() => setOpen(true)}>Log in</button>
       )}
       {open && <AuthDialog onClose={() => setOpen(false)} />}
-    </header>
+    </div></header>
   );
 }
