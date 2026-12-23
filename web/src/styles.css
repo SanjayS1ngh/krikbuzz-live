@@ -76,10 +76,10 @@ small { font-size: .875em; font-weight: 400; }
 .connection { display: flex; align-items: center; gap: .4rem; font-weight: 600; white-space: nowrap; }
 .connection::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
 .connection:not(.live)::before { background: transparent; border: 2px solid #fff; }
-.score { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-top: .25rem; }
-.score-main { font: 700 clamp(4.5rem, 24vw, 7rem)/.95 var(--display); letter-spacing: -.01em; }
+.score { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0 1rem; margin-top: .25rem; }
+.score-main { font: 700 clamp(4.25rem, 22vw, 7rem)/.95 var(--display); letter-spacing: -.01em; }
 .score-main i { font-style: normal; font-weight: 600; opacity: .6; margin: 0 .04em; }
-.score-side { display: flex; gap: 1.25rem; padding-bottom: .5rem; }
+.score-side { display: flex; gap: 1rem; white-space: nowrap; padding-bottom: .5rem; }
 .score-side dt { font-size: .875rem; opacity: .85; }
 .score-side dd { font: 600 1.625rem/1.1 var(--display); white-space: nowrap; }
 .chase { margin-top: .25rem; font-weight: 600; }
