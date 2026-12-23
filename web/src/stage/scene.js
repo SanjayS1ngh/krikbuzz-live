@@ -72,8 +72,11 @@ export function createStage(canvas, { calm = false, onGrab } = {}) {
     ray.setFromCamera(pointer, camera);
     return ray.ray.intersectPlane(dragPlane, point);
   }
+  function jump(actor, speed) { // only from the ground, so jumps never pile up
+    if (actor.y === 0 && !actor.hop) actor.vy = speed;
+  }
   function setHovered(actor) {
-    if (actor && actor !== hovered && !calm && actor.y === 0 && !actor.hop) actor.vy = 2.2; // a little jump: "hello"
+    if (actor && actor !== hovered && !calm) jump(actor, 2.2); // "hello"
     hovered = actor;
     canvas.style.cursor = held ? 'grabbing' : actor ? 'grab' : '';
   }
@@ -168,9 +171,10 @@ export function createStage(canvas, { calm = false, onGrab } = {}) {
   function tick(now) {
     frame = 0;
     keepSmooth(now - last);
-    const dt = Math.min((now - last) / 1000, 0.05);
+    // Small steps that add up to the real time, so a slow device drops frames
+    // but the action still takes as long as it should.
+    for (let left = Math.min((now - last) / 1000, 0.6); left > 0; left -= 0.05) update(Math.min(left, 0.05));
     last = now;
-    update(dt);
     render();
     if (onScreen) frame = requestAnimationFrame(tick);
   }
@@ -276,16 +280,16 @@ export function createStage(canvas, { calm = false, onGrab } = {}) {
     if (free(bowler)) {
       if (before === 0) bowler.figure.pose('bowling', 12);
       bowler.figure.whirl = t < 0.8 ? smoothstep(t, 0, 0.8) * Math.PI * 2 : 0;
-      if (at(0.1)) bowler.vy = 2.6;
+      if (at(0.1)) jump(bowler, 2.6);
       if (at(0.62)) bowler.figure.pose('follow', 10);
       if (at(1.15)) bowler.figure.pose(isOut(kind) ? 'celebrate' : 'rest', 9);
-      if (isOut(kind) && (at(1.2) || at(1.65))) bowler.vy = 3.6;
+      if (isOut(kind) && (at(1.2) || at(1.65))) jump(bowler, 3.6);
     } else bowler.figure.whirl = 0;
     if (free(batter)) {
       if (at(0.3)) batter.figure.pose(kind === 'block' ? 'block' : 'backlift', 11);
       if (at(CONTACT - 0.12) && kind !== 'block' && kind !== 'wide') batter.figure.pose(kind === 'six' || kind === 'caught' ? 'loft' : 'drive', 22);
       if (at(1.3)) batter.figure.pose(isOut(kind) ? 'gutted' : 'rest', 7);
-      if (kind === 'six' && at(1.35)) batter.vy = 3;
+      if (kind === 'six' && at(1.35)) jump(batter, 3);
     }
     if (kind === 'bowled' && at(CONTACT + 0.06)) stumps.smash();
 
