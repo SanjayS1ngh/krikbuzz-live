@@ -11,7 +11,7 @@ const app = createApp();
 const fan = { email: 'Fan@Example.com', password: 'password123', name: 'Fan One' };
 
 beforeEach(async () => {
-  await query('TRUNCATE users RESTART IDENTITY');
+  await query('TRUNCATE users RESTART IDENTITY CASCADE');
 });
 
 afterAll(async () => {

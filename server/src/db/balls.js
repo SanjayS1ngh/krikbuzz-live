@@ -1,4 +1,5 @@
-import { query } from './pool.js';
+import { query, transaction } from './pool.js';
+import { settleOver } from './predictions.js';
 import { oversString, runRate } from '../cricket/engine.js';
 
 // All SQL for matches and balls.
@@ -13,8 +14,21 @@ export async function getMatch(id) {
   return rows[0] || null;
 }
 
-export async function insertBall(matchId, seq, b) {
-  const { rows } = await query(
+// Saves a ball and, if it ends the over, scores the predictions for that over.
+// Returns { row, settled }: the stored ball and how many predictions were scored.
+export function insertBall(matchId, seq, b) {
+  return transaction(async (db) => {
+    // Wait for guesses being saved right now, and hold off new ones, so the
+    // first ball of an over locks it exactly (see savePrediction).
+    await db.query('SELECT 1 FROM matches WHERE id = $1 FOR NO KEY UPDATE', [matchId]);
+    const row = await insertRow(db, matchId, seq, b);
+    const settled = b.overEnded || b.inningsComplete ? await settleOver(db, matchId, b) : 0;
+    return { row, settled };
+  });
+}
+
+async function insertRow(db, matchId, seq, b) {
+  const { rows } = await db.query(
     `INSERT INTO balls (match_id, seq, innings, over_number, ball_in_over, is_legal,
        batting_team, bowling_team, batter, non_striker, bowler, runs_bat, extras, extra_type,
        wicket, dismissed, total_runs, total_wickets, legal_balls, target, innings_complete)

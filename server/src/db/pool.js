@@ -32,3 +32,20 @@ export async function closePool() {
     pool = undefined;
   }
 }
+
+// Runs several statements as one: all of them are saved, or none.
+export async function transaction(work) {
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    client.release();
+    return result;
+  } catch (err) {
+    // If even ROLLBACK fails the connection is broken: release(true) throws it away.
+    const broken = await client.query('ROLLBACK').then(() => false, () => true);
+    client.release(broken);
+    throw err;
+  }
+}

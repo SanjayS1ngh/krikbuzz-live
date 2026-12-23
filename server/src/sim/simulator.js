@@ -1,6 +1,7 @@
 import { applyBall, newInnings } from '../cricket/engine.js';
 import { chooseBowler, randomOutcome } from '../cricket/outcomes.js';
 import { replayInnings } from '../cricket/replay.js';
+import { leaderboard } from '../db/predictions.js';
 import { getMatch, inningsBalls, insertBall, lastBall, publicBall } from '../db/balls.js';
 import { bus } from '../events.js';
 
@@ -77,14 +78,20 @@ export class Simulator {
     const { state, ball } = applyBall(this.state, delivery);
 
     // Save first; only move on once the ball is safely stored.
-    const row = await insertBall(this.matchId, this.seq + 1, ball);
+    const { row, settled } = await insertBall(this.matchId, this.seq + 1, ball);
     this.seq = row.seq;
     this.state = state;
     this.lastRow = row;
 
     const message = publicBall(row);
     bus.emit('ball', message);
+    // Not awaited: the leaderboard must never delay the next ball.
+    if (settled > 0) this.announceLeaderboard().catch((err) => console.error('Leaderboard failed:', err.message));
     return message;
+  }
+
+  async announceLeaderboard() {
+    bus.emit('broadcast', { type: 'leaderboard', matchId: this.matchId, leaderboard: await leaderboard(this.matchId) });
   }
 
   start() {

@@ -1,10 +1,8 @@
-import { useState } from 'react';
 import { useAuth } from '../auth.jsx';
 import { AuthDialog } from './AuthDialog.jsx';
 
 export function Header() {
-  const { user, logout } = useAuth();
-  const [open, setOpen] = useState(false);
+  const { user, logout, asking, openLogin, closeLogin } = useAuth();
   return (
     <header className="topbar-wrap"><div className="topbar">
       <p className="brand"><img src="/favicon.svg" alt="" width="24" height="24" />Krikbuzz Live</p>
@@ -14,9 +12,9 @@ export function Header() {
           <button className="button quiet" onClick={logout}>Log out</button>
         </div>
       ) : (
-        <button className="button quiet" onClick={() => setOpen(true)}>Log in</button>
+        <button className="button quiet" onClick={openLogin}>Log in</button>
       )}
-      {open && <AuthDialog onClose={() => setOpen(false)} />}
+      {asking && <AuthDialog onClose={closeLogin} />}
     </div></header>
   );
 }

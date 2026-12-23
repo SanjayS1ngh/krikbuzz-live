@@ -1,13 +1,15 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../auth/middleware.js';
 import {
-  ballsSince, getMatch, inningsBalls, inningsStartSeq, lastBall, listMatches, publicBall,
+  ballsSince, inningsBalls, inningsStartSeq, lastBall, listMatches, publicBall,
 } from '../db/balls.js';
 import { replayInnings } from '../cricket/replay.js';
 import { oversString } from '../cricket/engine.js';
+import { nextOver } from '../cricket/predictions.js';
 import { TEAMS } from '../cricket/teams.js';
 import { simulators } from '../sim/simulator.js';
 import { config } from '../config.js';
+import { loadMatch } from './loadMatch.js';
 
 export const matchesRouter = Router();
 
@@ -16,6 +18,7 @@ function teamInfo(code) {
 }
 
 function matchSummary(match, last) {
+  const current = last ? publicBall(last) : null;
   return {
     id: match.id,
     title: match.title,
@@ -23,16 +26,9 @@ function matchSummary(match, last) {
     live: true,
     oversPerInnings: config.oversPerInnings,
     lastSeq: last ? last.seq : 0,
-    current: last ? publicBall(last) : null,
+    current,
+    predictNext: nextOver(current, config.oversPerInnings), // the over fans can predict now
   };
-}
-
-// Looks up :id and puts the match on req.match, or answers 404.
-async function loadMatch(req, res, next) {
-  const match = await getMatch(req.params.id);
-  if (!match) return res.status(404).json({ error: 'Match not found' });
-  req.match = match;
-  next();
 }
 
 // Contract: GET /api/matches

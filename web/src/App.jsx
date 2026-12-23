@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useMatchFeed } from './useMatchFeed.js';
 import { announcement } from './format.js';
+import { usePredictions } from './usePredictions.js';
 import { Header } from './components/Header.jsx';
 import { ScoreHero } from './components/ScoreHero.jsx';
+import { Predict } from './components/Predict.jsx';
+import { Leaderboard } from './components/Leaderboard.jsx';
 import { Feed } from './components/Feed.jsx';
 import { Scorecard } from './components/Scorecard.jsx';
 import { Tabs } from './components/Tabs.jsx';
@@ -11,7 +14,7 @@ import { EmptyState, ErrorState, LoadingState } from './components/States.jsx';
 const MATCH_ID = 'demo';
 
 export function App() {
-  const { status, connection, match, error, retry } = useMatchFeed(MATCH_ID);
+  const { status, connection, match, leaderboard, error, retry } = useMatchFeed(MATCH_ID);
   return (
     <>
       <Header />
@@ -19,30 +22,37 @@ export function App() {
         {status === 'loading' && <LoadingState />}
         {status === 'error' && <ErrorState message={error} onRetry={retry} />}
         {status === 'ready' && match.balls.length === 0 && <EmptyState />}
-        {status === 'ready' && match.balls.length > 0 && <MatchScreen match={match} connection={connection} />}
+        {status === 'ready' && match.balls.length > 0 && <MatchScreen match={match} connection={connection} leaderboard={leaderboard} />}
       </main>
     </>
   );
 }
 
-function MatchScreen({ match, connection }) {
+function MatchScreen({ match, connection, leaderboard }) {
+  const predictions = usePredictions(MATCH_ID, match, leaderboard);
   const wide = useMediaQuery('(min-width: 900px)');
   const feed = <Feed balls={match.balls} />;
   const card = <Scorecard match={match} />;
+  const board = <Leaderboard rows={leaderboard} me={predictions.me} />;
   return (
     <div className="match">
       <ScoreHero match={match} connection={connection} />
+      <Predict match={match} {...predictions} />
       <Announcer ball={match.balls.at(-1)} oversPerInnings={match.oversPerInnings} />
       {wide ? (
         // Room for both side by side; on a phone they are tabs.
         <div className="columns">
           <section aria-labelledby="feed-title"><h2 id="feed-title">Ball by ball</h2>{feed}</section>
-          <section aria-labelledby="card-title"><h2 id="card-title">Scorecard</h2>{card}</section>
+          <div>
+            <section aria-labelledby="board-title"><h2 id="board-title">Top predictors</h2>{board}</section>
+            <section aria-labelledby="card-title"><h2 id="card-title">Scorecard</h2>{card}</section>
+          </div>
         </div>
       ) : (
         <Tabs label="Match views" tabs={[
           { id: 'feed', label: 'Ball by ball', content: feed },
           { id: 'card', label: 'Scorecard', content: card },
+          { id: 'board', label: 'Predictors', content: board },
         ]} />
       )}
     </div>

@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { authRouter } from './routes/auth.js';
 import { matchesRouter } from './routes/matches.js';
+import { predictionsRouter } from './routes/predictions.js';
 
 // The built React app (npm run build in web/). Same address as the API, so no CORS.
 const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -22,6 +23,7 @@ export function createApp() {
 
   app.use('/api/auth', authRouter);
   app.use('/api/matches', matchesRouter);
+  app.use('/api/matches/:id', predictionsRouter);
 
   // Unknown /api route -> JSON 404 (instead of Express's HTML page).
   app.use('/api', (req, res) => {

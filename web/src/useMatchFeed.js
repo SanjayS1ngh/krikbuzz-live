@@ -16,6 +16,7 @@ export function useMatchFeed(matchId) {
   const [status, setStatus] = useState('loading'); // loading | ready | error
   const [connection, setConnection] = useState('connecting'); // connecting | live | reconnecting
   const [match, setMatch] = useState(null);
+  const [leaderboard, setLeaderboard] = useState(null); // null until it has loaded
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0); // changing it starts everything again
 
@@ -56,6 +57,9 @@ export function useMatchFeed(matchId) {
           setStatus('ready');
         }
         openSocket();
+        // Asked for on every (re)connect, because a missed leaderboard is not replayed.
+        // If it fails, the match carries on without it.
+        api(`/matches/${matchId}/leaderboard`).then((d) => { if (!stopped) setLeaderboard(d.leaderboard); }, () => {});
       } catch (err) {
         if (stopped) return;
         if (state) return retryLater(); // keep the last score on screen and keep trying
@@ -80,6 +84,7 @@ export function useMatchFeed(matchId) {
           state = addBalls(state, [message]);
           setMatch(state);
         }
+        if (message.type === 'leaderboard') setLeaderboard(message.leaderboard);
       };
       ws.onclose = retryLater;
     }
@@ -134,5 +139,5 @@ export function useMatchFeed(matchId) {
   }, [matchId, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { status, connection, match, error, retry };
+  return { status, connection, match, leaderboard, error, retry };
 }

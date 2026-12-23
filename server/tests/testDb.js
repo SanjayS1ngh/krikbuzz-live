@@ -4,7 +4,7 @@
 // can run at the same time without touching each other's rows.
 // TEST_DATABASE_URL overrides this: one database, so one worker.
 
-export const TEST_WORKERS = process.env.TEST_DATABASE_URL ? 1 : 4;
+export const TEST_WORKERS = process.env.TEST_DATABASE_URL ? 1 : 6;
 
 export function baseUrl() {
   const url = process.env.DATABASE_PUBLIC_URL || process.env.DATABASE_URL;

@@ -16,6 +16,7 @@ const storage = {
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(storage.get);
   const [user, setUser] = useState(null);
+  const [asking, setAsking] = useState(false); // is the log in box open?
 
   // On page load, ask the server who this token belongs to.
   useEffect(() => {
@@ -45,13 +46,16 @@ export function AuthProvider({ children }) {
       token,
       user,
       enter,
+      asking,
+      openLogin: () => setAsking(true),
+      closeLogin: () => setAsking(false),
       logout() {
         storage.clear();
         setToken(null);
         setUser(null);
       },
     };
-  }, [token, user]);
+  }, [token, user, asking]);
 
   return <AuthContext value={value}>{children}</AuthContext>;
 }

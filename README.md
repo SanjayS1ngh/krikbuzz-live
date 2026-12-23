@@ -64,6 +64,9 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 | GET | `/api/matches/:id` → `{match, scorecard}` | ✅ done |
 | GET | `/api/matches/:id/balls?since=<seq>` → `{balls, hasMore}` | ✅ done |
 | POST | `/api/matches/:id/simulate` (admin only), optional `{delivery:{runsBat:6}}` | ✅ done |
+| POST | `/api/matches/:id/predictions` (Bearer) `{innings, over, bucket}` → `{prediction}` | ✅ done |
+| GET | `/api/matches/:id/predictions` (Bearer) → `{predictions, me}`, my guesses and rank | ✅ done |
+| GET | `/api/matches/:id/leaderboard` → `{leaderboard}` | ✅ done |
 | WS | `/ws?matchId=<id>&since=<seq>` → every ball as `{"type":"ball","seq":...}` | ✅ done |
 
 ## Realtime (WebSocket)
@@ -76,6 +79,18 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 - No `since` means "from now". An unknown match is refused with 404, a bad `since` with 400.
 - Pings every 30 s remove dead connections. A fan too slow to keep up is dropped and resumes from its last seq.
 - Limit today: balls are announced inside one server process. Two instances need Redis pub/sub (G1).
+
+## Predictions and leaderboard
+
+- Fans guess the runs in the **next over**: `0-5`, `6-10` or `11+`. `match.predictNext` says which over is open.
+- 10 points for the right bucket, 3 for the one next to it, otherwise 0. Extras count as runs of the over.
+- **Locked by the first ball**, wides included. A guess and a ball both lock the match row in Postgres, so a guess
+  can't slip in while that ball is being saved. Late, early and second guesses get **409** with a `code`
+  (`locked`, `not-open`, `duplicate`). A unique constraint allows one guess per fan per over.
+- The over is scored **in the same transaction** as its last ball, so a crash can't leave it unscored.
+- If the innings ends early, guesses for overs that were never bowled are `void` and don't count.
+- After scoring, the new leaderboard is pushed to every connected fan as `{"type":"leaderboard", ...}`.
+- The rules are pure functions in `server/src/cricket/predictions.js`, used by the server and the web app.
 
 ## Live feed and the demo match
 
@@ -101,7 +116,7 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 
 ## Tests
 
-Tests use separate databases (`krikbuzz_test_1` to `krikbuzz_test_4`, one per parallel worker), never the real one.
+Tests use separate databases (`krikbuzz_test_1` to `krikbuzz_test_6`, one per parallel worker), never the real one.
 
 ```bash
 cd server
@@ -115,5 +130,6 @@ Live smoke test against a running server:
 ```bash
 node scripts/smoke-auth.mjs https://server-production-057d89c0.up.railway.app
 node scripts/check-feed.mjs https://server-production-057d89c0.up.railway.app
+node scripts/check-predictions.mjs https://server-production-057d89c0.up.railway.app   # about 40 s
 node scripts/load-test-ws.mjs https://server-production-057d89c0.up.railway.app   # 50 fans + a reconnect
 ```

@@ -133,6 +133,16 @@ export function attachHub(server, { heartbeatMs = HEARTBEAT_MS } = {}) {
   }
   bus.on('ball', onBall);
 
+  // Everything that isn't a ball (the leaderboard, ...): no seq and no replay,
+  // because a fan who missed one simply asks for the latest over HTTP.
+  function onBroadcast(message) {
+    const text = JSON.stringify(message);
+    for (const { ws } of rooms.get(message.matchId) ?? []) {
+      if (ws.bufferedAmount <= MAX_BUFFERED_BYTES) ws.send(text, () => {});
+    }
+  }
+  bus.on('broadcast', onBroadcast);
+
   // Heartbeat: a phone that loses signal never says goodbye. Ping everyone;
   // whoever didn't answer the previous ping is gone.
   const heartbeat = setInterval(() => {
@@ -154,6 +164,7 @@ export function attachHub(server, { heartbeatMs = HEARTBEAT_MS } = {}) {
     close() {
       clearInterval(heartbeat);
       bus.off('ball', onBall);
+      bus.off('broadcast', onBroadcast);
       for (const ws of wss.clients) ws.close(1012, 'server restarting');
       wss.close();
     },
