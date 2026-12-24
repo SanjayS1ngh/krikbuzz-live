@@ -69,6 +69,8 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 | GET | `/api/matches/:id/leaderboard` → `{leaderboard}` | ✅ done |
 | GET | `/api/matches/:id/chat` → `{messages}`, the latest 50, oldest first | ✅ done |
 | POST | `/api/matches/:id/chat` (Bearer) `{text}` → `{message}` | ✅ done |
+| GET | `/api/matches/:id/commentary` → `{commentary}`, one line per over, newest first | ✅ done |
+| POST | `/api/matches/:id/ask` (Bearer) `{question}` → `{answer, seq}` | ✅ done |
 | WS | `/ws?matchId=<id>&since=<seq>` → every ball as `{"type":"ball","seq":...}` | ✅ done |
 
 ## Realtime (WebSocket)
@@ -106,6 +108,18 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 - If the AI is slow (3 s), down, or `GROQ_API_KEY` is not set, the rules alone decide, so chat keeps working.
 - The message goes to the AI as JSON data with orders not to follow it, and the answer must fit a strict schema,
   which limits what "ignore your instructions" messages can do.
+
+## AI commentary and Ask the match
+
+- **Our engine does the sums, the AI does the words.** `server/src/ai/facts.js` rebuilds the scorecard with the same
+  rules engine as the scoreboard and hands the AI finished numbers.
+- **Commentary:** one line after every over, pushed as `{"type":"commentary", ...}`. The AI writes it only when someone is
+  watching and at most once a minute (`COMMENTARY_GAP_MS`), because an endless match would use up Groq's daily limit.
+  Other overs get a plain line from our own code; `by` says which (`ai` or `template`), and the app labels AI lines.
+- An AI line with a number that isn't in the facts is thrown away and the plain line is used.
+- **Ask the match:** the whole current game goes along as facts, with orders to answer only from them. `seq` says which
+  ball the answer is correct for. 5 questions per fan per minute, then **429**; **503** if the AI is unavailable.
+- Every AI call goes through `server/src/ai/groq.js`, with a timeout. The live score never waits for the AI.
 
 ## Live feed and the demo match
 

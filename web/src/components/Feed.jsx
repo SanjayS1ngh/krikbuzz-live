@@ -5,7 +5,7 @@ import { BallChip } from './BallChip.jsx';
 
 const PAGE = 6; // overs shown at first, and added by each "Show earlier overs"
 
-export function Feed({ balls }) {
+export function Feed({ balls, commentary }) {
   const [shown, setShown] = useState(PAGE);
   const overs = useMemo(() => groupOvers(balls), [balls]);
   return (
@@ -17,6 +17,7 @@ export function Feed({ balls }) {
             <p>{plural(over.runs, 'run')}{over.wickets > 0 && `, ${plural(over.wickets, 'wicket')}`}</p>
             <p className="over-score">{over.battingTeam} {over.score.runs}/{over.score.wickets}</p>
           </header>
+          <Commentary line={commentary[over.key]} />
           <ol>
             {over.balls.map((ball) => (
               <li key={ball.seq} className="ball">
@@ -33,4 +34,10 @@ export function Feed({ balls }) {
       )}
     </div>
   );
+}
+
+// The AI label only appears on lines the AI really wrote.
+function Commentary({ line }) {
+  if (!line) return null;
+  return <p className="commentary">{line.by === 'ai' && <span className="ai-tag">AI</span>}{line.text}</p>;
 }

@@ -160,6 +160,8 @@ export function attachHub(server, { heartbeatMs = HEARTBEAT_MS } = {}) {
   heartbeat.unref();
 
   return {
+    // Is anyone watching this match right now?
+    watching: (matchId) => rooms.has(matchId),
     // Used on shutdown: 1012 = "service restart", so clients know to reconnect.
     close() {
       clearInterval(heartbeat);

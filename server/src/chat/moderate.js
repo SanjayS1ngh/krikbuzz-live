@@ -1,3 +1,4 @@
+import { aiReady, askGroq } from '../ai/groq.js';
 import { config } from '../config.js';
 import { breaksRules } from './rules.js';
 
@@ -7,7 +8,6 @@ import { breaksRules } from './rules.js';
 // If the AI is slow, down or not set up, the rules alone decide, so chat never
 // stops working because of someone else's outage.
 
-const URL = 'https://api.groq.com/openai/v1/chat/completions';
 const REASONS = ['ok', 'abuse', 'hate', 'threat', 'sexual', 'self-harm', 'personal-info', 'spam'];
 
 const POLICY = `You moderate the live chat of a cricket app. Fans write in English, Hindi, Hinglish and other Indian languages.
@@ -33,7 +33,7 @@ const FORMAT = {
 export async function moderate(text) {
   const broken = breaksRules(text);
   if (broken) return { allowed: false, reason: broken, by: 'rules' };
-  if (!process.env.GROQ_API_KEY) return { allowed: true, by: 'rules' };
+  if (!aiReady()) return { allowed: true, by: 'rules' };
   try {
     const verdict = await askAi(text);
     return verdict.allow
@@ -46,25 +46,10 @@ export async function moderate(text) {
 }
 
 async function askAi(text) {
-  const res = await fetch(URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
-    body: JSON.stringify({
-      model: config.moderationModel,
-      temperature: 0,
-      reasoning_effort: 'low',
-      max_completion_tokens: 400,
-      response_format: FORMAT,
-      messages: [
-        { role: 'system', content: POLICY },
-        { role: 'user', content: JSON.stringify({ message: text }) },
-      ],
-    }),
-    signal: AbortSignal.timeout(config.moderationTimeoutMs),
-  });
-  if (!res.ok) throw new Error(`Groq answered ${res.status}`);
-  const data = await res.json();
-  const verdict = JSON.parse(data.choices[0].message.content);
+  const verdict = JSON.parse(await askGroq({
+    model: config.moderationModel, system: POLICY, data: { message: text }, format: FORMAT,
+    maxTokens: 400, timeoutMs: config.moderationTimeoutMs,
+  }));
   if (typeof verdict.allow !== 'boolean') throw new Error('Groq sent an unexpected answer');
   return verdict;
 }

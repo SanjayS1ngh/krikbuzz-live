@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { aiRouter } from './routes/ai.js';
 import { authRouter } from './routes/auth.js';
 import { chatRouter } from './routes/chat.js';
 import { matchesRouter } from './routes/matches.js';
@@ -26,6 +27,7 @@ export function createApp() {
   app.use('/api/matches', matchesRouter);
   app.use('/api/matches/:id', predictionsRouter);
   app.use('/api/matches/:id', chatRouter);
+  app.use('/api/matches/:id', aiRouter);
 
   // Unknown /api route -> JSON 404 (instead of Express's HTML page).
   app.use('/api', (req, res) => {

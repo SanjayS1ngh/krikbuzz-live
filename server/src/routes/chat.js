@@ -6,6 +6,7 @@ import { config } from '../config.js';
 import { finishMessage, recentMessages, reserveMessage } from '../db/chat.js';
 import { bus } from '../events.js';
 import { loadMatch } from './loadMatch.js';
+import { tooFast } from './tooFast.js';
 
 // Mounted at /api/matches/:id (mergeParams lets these routes see :id).
 export const chatRouter = Router({ mergeParams: true });
@@ -34,13 +35,7 @@ chatRouter.post('/chat', requireAuth, loadMatch, async (req, res) => {
   const { id, retryAfterMs } = await reserveMessage({
     matchId: req.match.id, userId: req.user.id, body: text, limit: config.chatLimit, windowMs: config.chatWindowMs,
   });
-  if (retryAfterMs) {
-    const retryAfter = Math.ceil(retryAfterMs / 1000);
-    res.set('Retry-After', String(retryAfter));
-    return res.status(429).json({
-      error: `You're sending messages too fast. Try again in ${retryAfter} s`, code: 'rate-limited', retryAfter,
-    });
-  }
+  if (retryAfterMs) return tooFast(res, retryAfterMs, 'messages');
 
   const verdict = await moderate(text);
   const message = await finishMessage(id, verdict);

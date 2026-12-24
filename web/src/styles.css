@@ -218,6 +218,18 @@ small { font-size: .875em; font-weight: 400; }
 .leaderboard .mine .fan { font-weight: 600; }
 .board-empty { padding: 1rem 1rem 1.5rem; color: var(--muted); }
 
+/* Commentary, one line per over */
+.commentary { padding: .7rem 1rem; border-bottom: 1px solid var(--line); background: var(--card); }
+.ai-tag { margin-right: .5rem; padding: .05rem .4rem; border-radius: 5px; background: var(--accent); color: var(--on-accent); font: 700 .875rem var(--display); }
+
+/* Ask the match */
+.ask { padding: .75rem 1rem 1.5rem; }
+.ask-ideas { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.answers { display: grid; gap: 1rem; margin-top: 1rem; }
+.answers h3 { font-size: 1rem; overflow-wrap: anywhere; }
+.answers p { margin-top: .2rem; overflow-wrap: anywhere; }
+.ask-note { margin-top: 1rem; color: var(--muted); }
+
 /* Fan chat */
 .chat { padding: .75rem 1rem 1.5rem; }
 .chat-list { position: relative; display: grid; align-content: start; gap: .8rem; height: min(24rem, 52svh); overflow-y: auto; overscroll-behavior: contain; padding: .25rem 0 1rem; }
@@ -227,12 +239,13 @@ small { font-size: .875em; font-weight: 400; }
 .chat-message time { flex: none; color: var(--muted); font-size: .875rem; }
 .chat-message p { overflow-wrap: anywhere; }
 .chat-empty { color: var(--muted); }
-.chat form { display: flex; gap: .6rem; padding-top: .75rem; border-top: 1px solid var(--line); }
-.chat input {
+.chat form, .ask form { display: flex; gap: .6rem; }
+.chat form { padding-top: .75rem; border-top: 1px solid var(--line); }
+.chat input, .ask input {
   flex: 1; min-width: 0; min-height: 46px; padding: 0 .75rem; border: 1px solid var(--muted); border-radius: 8px;
   background: var(--card); color: var(--ink); font: 400 1rem Barlow, sans-serif;
 }
-.chat-status { min-height: 1.5rem; margin-top: .4rem; }
+.chat-status, .ask-status { min-height: 1.5rem; margin-top: .4rem; }
 
 /* Loading, error, empty */
 .skeleton { background: var(--line); border-radius: 8px; animation: pulse 1.4s ease-in-out infinite alternate; }

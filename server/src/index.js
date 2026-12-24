@@ -1,3 +1,4 @@
+import { startCommentary } from './ai/commentary.js';
 import { createApp } from './app.js';
 import { migrate } from './db/migrate.js';
 import { closePool } from './db/pool.js';
@@ -23,6 +24,7 @@ async function main() {
 
   // WebSockets share the same port: /ws upgrades the HTTP connection.
   const hub = attachHub(server);
+  startCommentary({ watching: hub.watching });
 
   // Only the instance that wins the lock runs the demo match simulator.
   let election = null;
