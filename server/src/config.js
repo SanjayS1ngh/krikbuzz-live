@@ -8,4 +8,10 @@ export const config = {
   oversPerInnings: Number(process.env.OVERS_PER_INNINGS) || 20,
   // Set SIMULATOR=off to run a server without the ball simulator.
   simulatorEnabled: process.env.SIMULATOR !== 'off',
+  // Fan chat: at most chatLimit messages per fan in any chatWindowMs.
+  chatLimit: Number(process.env.CHAT_LIMIT) || 5,
+  chatWindowMs: Number(process.env.CHAT_WINDOW_MS) || 10_000,
+  // AI moderation. A fan waits for the answer, so give up quickly and use the rules.
+  moderationModel: process.env.MODERATION_MODEL || 'openai/gpt-oss-20b',
+  moderationTimeoutMs: 3000,
 };

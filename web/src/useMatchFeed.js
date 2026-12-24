@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
+import { addMessages } from './chatState.js';
 import { addBalls, newMatchState } from './matchState.js';
 
 // Keeps one match up to date:
@@ -17,8 +18,11 @@ export function useMatchFeed(matchId) {
   const [connection, setConnection] = useState('connecting'); // connecting | live | reconnecting
   const [match, setMatch] = useState(null);
   const [leaderboard, setLeaderboard] = useState(null); // null until it has loaded
+  const [chat, setChat] = useState(null); // null until it has loaded
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0); // changing it starts everything again
+
+  const receiveChat = useCallback((messages) => setChat((list) => addMessages(list ?? [], messages)), []);
 
   useEffect(() => {
     let stopped = false;
@@ -60,6 +64,8 @@ export function useMatchFeed(matchId) {
         // Asked for on every (re)connect, because a missed leaderboard is not replayed.
         // If it fails, the match carries on without it.
         api(`/matches/${matchId}/leaderboard`).then((d) => { if (!stopped) setLeaderboard(d.leaderboard); }, () => {});
+        // Same for chat: merged by id, so nothing shows twice.
+        api(`/matches/${matchId}/chat`).then((d) => { if (!stopped) receiveChat(d.messages); }, () => {});
       } catch (err) {
         if (stopped) return;
         if (state) return retryLater(); // keep the last score on screen and keep trying
@@ -85,6 +91,7 @@ export function useMatchFeed(matchId) {
           setMatch(state);
         }
         if (message.type === 'leaderboard') setLeaderboard(message.leaderboard);
+        if (message.type === 'chat') receiveChat([message.message]);
       };
       ws.onclose = retryLater;
     }
@@ -136,8 +143,8 @@ export function useMatchFeed(matchId) {
       window.removeEventListener('online', wake);
       document.removeEventListener('visibilitychange', wake);
     };
-  }, [matchId, attempt]);
+  }, [matchId, attempt, receiveChat]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { status, connection, match, leaderboard, error, retry };
+  return { status, connection, match, leaderboard, chat, receiveChat, error, retry };
 }

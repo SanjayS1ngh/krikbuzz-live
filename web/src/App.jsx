@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useMatchFeed } from './useMatchFeed.js';
 import { announcement } from './format.js';
+import { useChat } from './useChat.js';
 import { usePredictions } from './usePredictions.js';
 import { Header } from './components/Header.jsx';
 import { ScoreHero } from './components/ScoreHero.jsx';
 import { Predict } from './components/Predict.jsx';
+import { Chat } from './components/Chat.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import { Feed } from './components/Feed.jsx';
 import { Scorecard } from './components/Scorecard.jsx';
@@ -14,7 +16,7 @@ import { EmptyState, ErrorState, LoadingState } from './components/States.jsx';
 const MATCH_ID = 'demo';
 
 export function App() {
-  const { status, connection, match, leaderboard, error, retry } = useMatchFeed(MATCH_ID);
+  const { status, connection, match, leaderboard, chat, receiveChat, error, retry } = useMatchFeed(MATCH_ID);
   return (
     <>
       <Header />
@@ -22,18 +24,20 @@ export function App() {
         {status === 'loading' && <LoadingState />}
         {status === 'error' && <ErrorState message={error} onRetry={retry} />}
         {status === 'ready' && match.balls.length === 0 && <EmptyState />}
-        {status === 'ready' && match.balls.length > 0 && <MatchScreen match={match} connection={connection} leaderboard={leaderboard} />}
+        {status === 'ready' && match.balls.length > 0 && <MatchScreen match={match} connection={connection} leaderboard={leaderboard} messages={chat} receiveChat={receiveChat} />}
       </main>
     </>
   );
 }
 
-function MatchScreen({ match, connection, leaderboard }) {
+function MatchScreen({ match, connection, leaderboard, messages, receiveChat }) {
+  const chatting = useChat(MATCH_ID, receiveChat);
   const predictions = usePredictions(MATCH_ID, match, leaderboard);
   const wide = useMediaQuery('(min-width: 900px)');
   const feed = <Feed balls={match.balls} />;
   const card = <Scorecard match={match} />;
   const board = <Leaderboard rows={leaderboard} me={predictions.me} />;
+  const chat = <Chat messages={messages} {...chatting} />;
   return (
     <div className="match">
       <ScoreHero match={match} connection={connection} />
@@ -44,6 +48,7 @@ function MatchScreen({ match, connection, leaderboard }) {
         <div className="columns">
           <section aria-labelledby="feed-title"><h2 id="feed-title">Ball by ball</h2>{feed}</section>
           <div>
+            <section aria-labelledby="chat-title"><h2 id="chat-title">Fan chat</h2>{chat}</section>
             <section aria-labelledby="board-title"><h2 id="board-title">Top predictors</h2>{board}</section>
             <section aria-labelledby="card-title"><h2 id="card-title">Scorecard</h2>{card}</section>
           </div>
@@ -51,6 +56,7 @@ function MatchScreen({ match, connection, leaderboard }) {
       ) : (
         <Tabs label="Match views" tabs={[
           { id: 'feed', label: 'Ball by ball', content: feed },
+          { id: 'chat', label: 'Chat', content: chat },
           { id: 'card', label: 'Scorecard', content: card },
           { id: 'board', label: 'Predictors', content: board },
         ]} />

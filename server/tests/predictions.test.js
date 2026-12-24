@@ -11,7 +11,7 @@ const app = createApp();
 let sim;
 
 beforeEach(async () => {
-  await query('TRUNCATE balls, predictions, users RESTART IDENTITY');
+  await query('TRUNCATE balls, predictions, users RESTART IDENTITY CASCADE');
   sim = new Simulator({ matchId: 'demo', intervalMs: 999999, oversPerInnings: 20 });
   await sim.init();
 });

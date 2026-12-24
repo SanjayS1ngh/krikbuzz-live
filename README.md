@@ -67,6 +67,8 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 | POST | `/api/matches/:id/predictions` (Bearer) `{innings, over, bucket}` → `{prediction}` | ✅ done |
 | GET | `/api/matches/:id/predictions` (Bearer) → `{predictions, me}`, my guesses and rank | ✅ done |
 | GET | `/api/matches/:id/leaderboard` → `{leaderboard}` | ✅ done |
+| GET | `/api/matches/:id/chat` → `{messages}`, the latest 50, oldest first | ✅ done |
+| POST | `/api/matches/:id/chat` (Bearer) `{text}` → `{message}` | ✅ done |
 | WS | `/ws?matchId=<id>&since=<seq>` → every ball as `{"type":"ball","seq":...}` | ✅ done |
 
 ## Realtime (WebSocket)
@@ -91,6 +93,19 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 - If the innings ends early, guesses for overs that were never bowled are `void` and don't count.
 - After scoring, the new leaderboard is pushed to every connected fan as `{"type":"leaderboard", ...}`.
 - The rules are pure functions in `server/src/cricket/predictions.js`, used by the server and the web app.
+
+## Fan chat
+
+- Anyone can read; sending needs a login. An allowed message is saved, then pushed to every connected fan as
+  `{"type":"chat", "matchId", "message"}`. After a reconnect the web app loads the latest messages again and merges by id.
+- **Rate limit:** 5 messages per fan in any 10 s (`CHAT_LIMIT`, `CHAT_WINDOW_MS`), then **429** with `Retry-After`.
+  It is counted in Postgres under a per-fan lock, so a burst sent at the same moment can't slip past, and it holds
+  across several servers. Refused messages count too, and the check comes before the AI, so spam can't run up AI requests.
+- **Moderation, two layers:** instant rules (swearing, links, phone numbers), then the AI (Groq) for context, other
+  languages and disguised abuse. A refused message gets **422** with a `reason` and is stored, but never shown to fans.
+- If the AI is slow (3 s), down, or `GROQ_API_KEY` is not set, the rules alone decide, so chat keeps working.
+- The message goes to the AI as JSON data with orders not to follow it, and the answer must fit a strict schema,
+  which limits what "ignore your instructions" messages can do.
 
 ## Live feed and the demo match
 

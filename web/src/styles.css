@@ -218,6 +218,22 @@ small { font-size: .875em; font-weight: 400; }
 .leaderboard .mine .fan { font-weight: 600; }
 .board-empty { padding: 1rem 1rem 1.5rem; color: var(--muted); }
 
+/* Fan chat */
+.chat { padding: .75rem 1rem 1.5rem; }
+.chat-list { position: relative; display: grid; align-content: start; gap: .8rem; height: min(24rem, 52svh); overflow-y: auto; overscroll-behavior: contain; padding: .25rem 0 1rem; }
+.chat-message header { display: flex; align-items: baseline; gap: .5rem; }
+.chat-message b { font-weight: 600; overflow-wrap: anywhere; }
+.chat-message.mine b { color: var(--accent); }
+.chat-message time { flex: none; color: var(--muted); font-size: .875rem; }
+.chat-message p { overflow-wrap: anywhere; }
+.chat-empty { color: var(--muted); }
+.chat form { display: flex; gap: .6rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.chat input {
+  flex: 1; min-width: 0; min-height: 46px; padding: 0 .75rem; border: 1px solid var(--muted); border-radius: 8px;
+  background: var(--card); color: var(--ink); font: 400 1rem Barlow, sans-serif;
+}
+.chat-status { min-height: 1.5rem; margin-top: .4rem; }
+
 /* Loading, error, empty */
 .skeleton { background: var(--line); border-radius: 8px; animation: pulse 1.4s ease-in-out infinite alternate; }
 .skeleton-hero { height: 620px; border-radius: 0; }
