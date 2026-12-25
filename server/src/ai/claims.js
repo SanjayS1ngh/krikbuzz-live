@@ -1,3 +1,5 @@
+import { config } from '../config.js';
+import { chaseText, eventText, teamName } from '../cricket/words.js';
 import { inventedNumbers } from './numbers.js';
 
 // Checks one line of AI commentary against the ball it describes. The number guard
@@ -29,4 +31,17 @@ export function wrongClaim(text, ball, facts) {
 function does(player, verbs, text) {
   const names = [player, ...player.split(' ')].join('|');
   return new RegExp(`\\b(?:${names}),?\\s+(?:(?:again|then|now|just|quickly|calmly)\\s+)?(?:${verbs})\\b`, 'i').test(text);
+}
+
+// What the AI is told about one ball.
+export function ballFacts(ball) {
+  return {
+    seq: ball.seq,
+    event: eventText(ball),
+    batter: ball.batter,
+    bowler: ball.bowler,
+    score: `${teamName(ball.battingTeam)} ${ball.score.runs}/${ball.score.wickets} after ${ball.score.overs} overs`,
+    ...(ball.score.target !== null && { chase: chaseText(ball, config.oversPerInnings) }),
+    ...(ball.inningsComplete && { inningsEnded: true }),
+  };
 }

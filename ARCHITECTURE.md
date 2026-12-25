@@ -24,7 +24,8 @@ flowchart LR
 2. The ball is saved with the next `seq` and the score after it. If it ends an over, that over's predictions are
    scored **in the same transaction**, so both happen or neither does.
 3. Only then is it announced. The hub turns it into text once and sends it to every fan of that match.
-4. The AI's line follows a few seconds later. The score never waits for the AI.
+4. The AI's line follows: one written earlier for this kind of ball, with the names filled in, or a fresh one for a
+   wicket or the end of an innings. The score never waits for the AI.
 
 The web app runs the same `engine.js` on the balls it receives, so its scorecard can't disagree with the server's.
 
@@ -79,7 +80,7 @@ Today this runs as one process, and it has been tested live with 50 fans, not th
 3. **After every over,** each logged-in fan asks for their own points. *Fix:* send the points over the WebSocket.
 4. **Chat.** Every message goes to everyone, so its cost grows with fans times messages. *Fix:* smaller rooms, and sending
    messages in batches.
-5. **The AI's limits.** Commentary costs the same for 1 fan or 100,000, but Ask and moderation grow with fans.
+5. **The AI's limits.** Commentary costs almost nothing, but Ask and moderation grow with fans.
    *Fix:* a larger plan, and reusing answers to the same question for the same ball.
 
 Only one instance may run the simulator. It holds a Postgres advisory lock, and if it dies another takes over.
@@ -90,8 +91,7 @@ Only one instance may run the simulator. It holds a Postgres advisory lock, and 
 | --- | --- | --- |
 | One process | Simple to run and to reason about | Can't grow past one core until Redis is added |
 | Postgres for limits and locks | No extra service, and correct across instances | Slower than Redis under heavy load |
-| Commentary in batches of balls | Fits Groq's request limits | A line can come up to about 12 s after its ball |
-| No AI commentary when nobody watches | Doesn't waste the daily allowance | Those balls only have a plain line |
+| Commentary mostly from lines the AI wrote earlier | One request per ball used up Groq's daily limit in 20 minutes | Less specific than a fresh line, and lines come back over time |
 | Plain `ws`, not Socket.IO | The contract is plain JSON messages | We wrote the reconnect logic ourselves |
 
 ## Tests

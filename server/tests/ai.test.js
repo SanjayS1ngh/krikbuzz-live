@@ -1,9 +1,10 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { wrongClaim } from '../src/ai/claims.js';
-import { ballFacts, startCommentary } from '../src/ai/commentary.js';
+import { ballFacts, wrongClaim } from '../src/ai/claims.js';
+import { startCommentary } from '../src/ai/commentary.js';
 import { gameFacts } from '../src/ai/facts.js';
 import { inventedNumbers } from '../src/ai/numbers.js';
+import { goodPhrase } from '../src/ai/phrases.js';
 import { createApp } from '../src/app.js';
 import { signToken } from '../src/auth/tokens.js';
 import { config } from '../src/config.js';
@@ -33,7 +34,7 @@ const single = { runsBat: 1 };
 
 beforeEach(async () => {
   vi.stubEnv('GROQ_API_KEY', ''); // never the real AI in tests
-  await query('TRUNCATE balls, commentary, questions, users RESTART IDENTITY CASCADE');
+  await query('TRUNCATE balls, commentary, phrases, questions, users RESTART IDENTITY CASCADE');
   sim = new Simulator({ matchId: 'demo', intervalMs: 999999, oversPerInnings: 20, rng: seededRng(3) });
   await sim.init();
   token = signToken(await createUser({ email: 'a@test.com', passwordHash: 'x', name: 'Asha' }));
@@ -49,8 +50,8 @@ afterAll(closePool);
 
 describe('Commentary', () => {
   const start = (watching = true) => { stop = startCommentary({ watching: () => watching }); };
-  const reply = (lines) => JSON.stringify({ lines });
   const by = async () => (await lines()).map((l) => l.by);
+  const phrase = (kind, body) => query('INSERT INTO phrases (kind, body) VALUES ($1, $2)', [kind, body]);
 
   it('has a plain line for every ball, even without the AI', async () => {
     await bowl([{ runsBat: 4 }, { extraType: 'wide', extraRuns: 1 }, { wicket: 'bowled' }]);
@@ -61,77 +62,84 @@ describe('Commentary', () => {
     expect((await request(app).get(`${COMMENTARY}?since=x`)).status).toBe(400);
   });
 
-  it('stores and pushes the AI line, after the ball itself', async () => {
+  it('fills in a saved line for every ball, after the ball itself, without asking the AI', async () => {
     const seen = [];
-    const onBall = (b) => seen.push(b);
-    const onPush = (m) => seen.push(m);
-    bus.on('ball', onBall);
-    bus.on('broadcast', onPush);
-    const ai = fakeAi(reply([{ seq: 1, text: 'Four! What a way to start.' }]));
-    start();
+    const listen = (m) => seen.push(m);
+    bus.on('ball', listen);
+    bus.on('broadcast', listen);
+    await phrase('four', '{batter} finds four against {bowler}!');
+    start(false); // also when nobody is watching
     await bowl([{ runsBat: 4 }]);
     await expect.poll(by).toEqual(['ai']);
     await expect.poll(() => seen.map((m) => m.type)).toEqual(['ball', 'commentary']);
-    expect(seen[1].lines).toEqual([{ seq: 1, text: 'Four! What a way to start.', by: 'ai' }]);
-    expect(sentTo(ai).balls).toEqual([expect.objectContaining({ seq: 1, batter: 'Arjun Mehta', event: expect.stringMatching(/^Arjun Mehta hits .+ for FOUR$/) })]);
-    bus.off('ball', onBall);
-    bus.off('broadcast', onPush);
+    expect(seen[1].lines).toEqual([{ seq: 1, by: 'ai', text: `Arjun Mehta finds four against ${seen[0].bowler}!` }]);
+    bus.off('ball', listen);
+    bus.off('broadcast', listen);
   });
 
-  it('the next request covers every ball bowled since the last one', async () => {
-    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
-    const ai = fakeAi(reply([{ seq: 1, text: 'One run.' }]));
+  it('does not repeat a line straight away', async () => {
+    await phrase('one', '{batter} takes a single.');
+    await phrase('one', 'A run for {batter}.');
     start();
-    await bowl([single]);
-    await expect.poll(by).toEqual(['ai']);
-    await bowl([single, single]);
-    expect(ai).toHaveBeenCalledTimes(1);
-    now.mockReturnValue(1_000_000 + config.commentaryGapMs);
-    await bowl([single]);
-    await expect.poll(() => ai.mock.calls.length).toBe(2);
-    expect(JSON.parse(JSON.parse(ai.mock.calls[1][1].body).messages[1].content).balls.map((b) => b.seq)).toEqual([2, 3, 4]);
+    await bowl(Array(6).fill(single));
+    await expect.poll(by).toEqual(Array(6).fill('ai'));
+    const kinds = (await lines()).map((l) => l.text.startsWith('A run'));
+    kinds.slice(1).forEach((k, n) => expect(k).not.toBe(kinds[n]));
+  });
+
+  it('fills the bank from the AI, keeping only lines that pass the check', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const ai = fakeAi(JSON.stringify({ lines: ['{bowler} keeps {batter} quiet.', '{bowler} hits it!', 'No names here.', '{batter} waits again.'] }));
+    start();
+    await bowl([{ runsBat: 0 }]);
+    await expect.poll(async () => (await query('SELECT kind, body FROM phrases')).rows).toEqual([{ kind: 'dot', body: '{bowler} keeps {batter} quiet.' }]);
+    expect(sentTo(ai)).toEqual({ event: '{bowler} bowls to {batter}, no run', count: 15 });
+    await bowl([{ runsBat: 0 }]);
+    await expect.poll(by).toEqual(['template', 'ai']);
+    expect(ai).toHaveBeenCalledTimes(1); // one request per gap
+  });
+
+  it('writes a fresh line for a wicket, once per gap', async () => {
+    await phrase('bowled', '{batter} is gone!');
+    const ai = fakeAi('Gone! What a moment for the bowling side.');
+    start();
+    await bowl([{ wicket: 'bowled' }, { wicket: 'bowled' }]);
+    await expect.poll(by).toEqual(['ai', 'ai']);
+    expect((await lines()).map((l) => l.text)).toEqual(['Gone! What a moment for the bowling side.', 'Vikram Shetty is gone!']);
+    const fresh = ai.mock.calls.filter((c) => JSON.parse(JSON.parse(c[1].body).messages[1].content).score);
+    expect(fresh).toHaveLength(1);
+  });
+
+  it.each([
+    ['is over its limit', () => new Response('', { status: 429 })],
+    ['makes something up', 'Out for 99!'],
+  ])('uses the saved line when the AI %s', async (_, answer) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await phrase('bowled', '{batter} is gone!');
+    fakeAi(answer);
+    start();
+    await bowl([{ wicket: 'bowled' }]);
+    await expect.poll(async () => (await lines())[0].text).toBe('Arjun Mehta is gone!');
   });
 
   it('a stuck AI never holds up the balls', async () => {
     fakeAi(() => new Promise(() => {}));
     start();
-    await bowl(Array(6).fill(single));
-    expect(await by()).toEqual(Array(6).fill('template'));
+    await bowl([{ wicket: 'bowled' }, single, single]);
+    expect(await by()).toEqual(['template', 'template', 'template']);
   });
+});
 
-  it('drops lines with invented numbers, unknown balls or no text, and keeps the good one', async () => {
-    const now = vi.spyOn(Date, 'now').mockReturnValue(0);
-    const ai = fakeAi(reply([
-      { seq: 1, text: 'He moves to 99!' }, { seq: 2, text: ' ' }, { seq: 3, text: 'Another single.' }, { seq: 50, text: 'What?' },
-    ]));
-    start(true);
-    vi.stubEnv('GROQ_API_KEY', '');
-    await bowl([single, single]);
-    vi.stubEnv('GROQ_API_KEY', 'test-key');
-    await bowl([single]);
-    await expect.poll(by).toEqual(['template', 'template', 'ai']);
-    expect(ai).toHaveBeenCalledTimes(1);
-    now.mockRestore();
-  });
-
-  it('does not ask the AI when nobody is watching', async () => {
-    const ai = fakeAi(reply([]));
-    start(false);
-    await bowl([single, single]);
-    expect(ai).not.toHaveBeenCalled();
-  });
-
-  it('gives a failing AI a rest', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
-    const ai = fakeAi(() => new Response('', { status: 429 }));
-    start();
-    await bowl([single]);
-    await expect.poll(() => console.error.mock.calls.length).toBe(1);
-    now.mockReturnValue(1_000_000 + config.commentaryGapMs);
-    await bowl([single]);
-    expect(ai).toHaveBeenCalledTimes(1);
-  });
+describe('Saved lines', () => {
+  it.each([
+    ['six', '{batter} goes big, six runs!'], ['two', 'Two for {batter}, nicely done.'], ['dot', '{bowler} gives {batter} nothing.'],
+    ['caught', '{bowler} has {batter} caught!'], ['wide', 'A gift from {bowler}, that is a wide.'], ['one', 'One run for {batter}.'],
+  ])('keeps for %s: "%s"', (kind, text) => expect(goodPhrase(text, kind)).toBe(true));
+  it.each([
+    ['one', 'Two for {batter}.'], ['dot', '{batter} blocks it.'], ['four', '{batter} hits another four.'], ['four', 'Four for {fielder}.'],
+    ['six', '{bowler} hits a six.'], ['dot', '{batter} is out!'], ['one', '{batter} takes 1.'], ['caught', '{batter} hits it in the air.'],
+  ])('refuses for %s: "%s"', (kind, text) => expect(goodPhrase(text, kind)).toBe(false));
 });
 
 describe('Commentary check', () => {
@@ -234,6 +242,14 @@ describe('Ask the match', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     fakeAi(() => { throw new Error('offline'); });
     expect((await ask('Score?')).body.code).toBe('ai-unavailable');
+  });
+
+  it('tries the second model when the first is over its limit', async () => {
+    await sim.step(single);
+    let calls = 0;
+    const ai = fakeAi(() => (calls++ === 0 ? new Response('', { status: 429 }) : Response.json({ choices: [{ message: { content: 'Fine.' } }] })));
+    expect((await ask('Score?')).body.answer).toBe('Fine.');
+    expect(ai.mock.calls.map((c) => JSON.parse(c[1].body).model)).toEqual(config.askModels);
   });
 
   it('limits each fan, even when all are sent at once', async () => {

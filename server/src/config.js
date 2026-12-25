@@ -1,5 +1,9 @@
 // Settings that can be changed with environment variables (Railway Variables).
 
+const LARGE = 'openai/gpt-oss-120b';
+const SMALL = 'openai/gpt-oss-20b';
+const models = (list, standard) => list?.split(',').map((m) => m.trim()).filter(Boolean) ?? standard;
+
 export const config = {
   // Time between simulated balls. The contract needs at least one ball every
   // 3 seconds; 2.5 s leaves room for a slow database write.
@@ -11,15 +15,18 @@ export const config = {
   // Fan chat: at most chatLimit messages per fan in any chatWindowMs.
   chatLimit: Number(process.env.CHAT_LIMIT) || 5,
   chatWindowMs: Number(process.env.CHAT_WINDOW_MS) || 10_000,
-  // AI moderation. A fan waits for the answer, so give up quickly and use the rules.
-  moderationModel: process.env.MODERATION_MODEL || 'openai/gpt-oss-20b',
+  // AI models, first choice first. Each has its own daily limit at Groq, so what fans
+  // wait for (moderation, Ask) starts on a different model than commentary.
+  // A fan waits for moderation, so give up quickly and use the rules.
+  moderationModels: models(process.env.MODERATION_MODELS, [LARGE, SMALL]),
   moderationTimeoutMs: 3000,
-  // AI commentary: one request per gap, covering every ball since the last one.
-  // One request per ball would be 24 a minute, more than Groq's smaller plans allow.
-  commentaryModel: process.env.COMMENTARY_MODEL || 'openai/gpt-oss-20b',
-  commentaryGapMs: Number(process.env.COMMENTARY_GAP_MS) || 12_000,
+  // Commentary: big moments get a fresh AI line, at most one per gap. Every other ball
+  // gets a line the AI wrote earlier (see ai/phrases.js).
+  commentaryModels: models(process.env.COMMENTARY_MODELS, [SMALL]),
+  commentaryGapMs: Number(process.env.COMMENTARY_GAP_MS) || 60_000,
+  phraseModels: models(process.env.PHRASE_MODELS, [LARGE, SMALL]),
   // Ask the match: at most askLimit questions per fan in any askWindowMs.
-  askModel: process.env.ASK_MODEL || 'openai/gpt-oss-120b',
+  askModels: models(process.env.ASK_MODELS, [LARGE, SMALL]),
   askLimit: Number(process.env.ASK_LIMIT) || 5,
   askWindowMs: Number(process.env.ASK_WINDOW_MS) || 60_000,
 };

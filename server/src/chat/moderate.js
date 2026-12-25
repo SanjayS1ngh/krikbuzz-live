@@ -47,7 +47,7 @@ export async function moderate(text) {
 
 async function askAi(text) {
   const verdict = JSON.parse(await askGroq({
-    model: config.moderationModel, system: POLICY, data: { message: text }, format: FORMAT,
+    models: config.moderationModels, system: POLICY, data: { message: text }, format: FORMAT,
     maxTokens: 400, timeoutMs: config.moderationTimeoutMs,
   }));
   if (typeof verdict.allow !== 'boolean') throw new Error('Groq sent an unexpected answer');

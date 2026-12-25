@@ -116,10 +116,15 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 
 - **Our engine does the sums, the AI does the words.** `server/src/ai/facts.js` rebuilds the scorecard with the same
   rules engine as the scoreboard and hands the AI finished numbers.
-- **Commentary:** one AI line for every ball, from that ball's data only. The ball is sent first and its line follows,
-  pushed as `{"type":"commentary","lines":[{seq,text,by}]}`, so the AI can never hold up the score. One request writes
-  the lines for every ball since the last request (`COMMENTARY_GAP_MS`, 12 s), and none are made while nobody is watching.
-  A ball without an AI line gets a plain one from our own code; `by` says which (`ai` or `template`).
+- **Commentary:** one AI line for every ball, from that ball's data only, pushed as
+  `{"type":"commentary","lines":[{seq,text,by}]}`. The ball is always sent first, so the AI can never hold up the score.
+  - **Saved lines** (`server/src/ai/phrases.js`): the AI writes a set of lines for each kind of ball, with gaps for the names.
+    They are checked, stored, and filled in from each ball's data. A ball every 2.5 s is about 35,000 a day, far more
+    than Groq's daily limit; this needs about 40 requests in total and keeps working when the limit is used up.
+  - **Fresh lines:** a wicket or the end of an innings gets a line written for that very ball, at most one a minute
+    (`COMMENTARY_GAP_MS`) and only while someone is watching.
+  - Until the bank has a line for a kind of ball, it gets a plain one from our own code; `by` says which (`ai` or `template`).
+- **Two models:** each Groq model has its own limit. Moderation and Ask try a second model when the first one fails.
 - **Ask the match:** the whole current game goes along as facts, with orders to answer only from them and to refuse the rest.
   `seq` says which ball the answer is correct for. 5 questions per fan per minute, then **429**; **503** if the AI is down.
 - **Number guard** (`server/src/ai/numbers.js`): every number the AI writes must be in the facts it was given. A commentary

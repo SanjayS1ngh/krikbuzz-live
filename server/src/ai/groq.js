@@ -7,7 +7,20 @@ export const aiReady = () => Boolean(process.env.GROQ_API_KEY);
 
 // `system` holds our orders. `data` is sent as JSON in the user turn, so text
 // written by fans stays data and doesn't mix with the orders.
-export async function askGroq({ model, system, data, format, maxTokens, timeoutMs, temperature = 0 }) {
+// Each model has its own daily limit, so when one fails the next in `models` is tried.
+export async function askGroq({ models, ...request }) {
+  let problem;
+  for (const model of models) {
+    try {
+      return await askModel(model, request);
+    } catch (err) {
+      problem = new Error(`${model}: ${err.message}`);
+    }
+  }
+  throw problem;
+}
+
+async function askModel(model, { system, data, format, maxTokens, timeoutMs, temperature = 0 }) {
   const res = await fetch(URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.GROQ_API_KEY}` },

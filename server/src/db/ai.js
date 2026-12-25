@@ -5,13 +5,16 @@ import { waitTime } from './rateLimit.js';
 
 // All SQL for the commentary and "Ask the match".
 
-// lines: [{ seq, text }]
-export async function saveCommentary(matchId, lines) {
-  await query(
-    `INSERT INTO commentary (match_id, seq, body)
-     SELECT $1, * FROM unnest($2::int[], $3::text[]) ON CONFLICT DO NOTHING`,
-    [matchId, lines.map((l) => l.seq), lines.map((l) => l.text)],
-  );
+export async function saveCommentary(matchId, seq, text) {
+  await query('INSERT INTO commentary (match_id, seq, body) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [matchId, seq, text]);
+}
+
+export async function loadPhrases() {
+  return (await query('SELECT kind, body FROM phrases ORDER BY id')).rows;
+}
+
+export async function savePhrases(kind, lines) {
+  await query('INSERT INTO phrases (kind, body) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING', [kind, lines]);
 }
 
 // One line for every ball after `since`, in order: the AI's, or else a plain one.

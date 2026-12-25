@@ -62,7 +62,7 @@ aiRouter.post('/ask', requireAuth, loadMatch, async (req, res) => {
 async function groundedAnswer(facts, question) {
   let data = { facts, question };
   for (let attempt = 0; attempt < 2; attempt++) {
-    const answer = await askGroq({ model: config.askModel, system: ORDERS, data, maxTokens: 1000, timeoutMs: 12_000 });
+    const answer = await askGroq({ models: config.askModels, system: ORDERS, data, maxTokens: 1000, timeoutMs: 12_000 });
     const invented = inventedNumbers(answer, [facts, question]);
     if (invented.length === 0) return answer;
     console.error('Ask the match: numbers not in the facts:', invented.join(', '));
