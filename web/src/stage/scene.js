@@ -148,7 +148,7 @@ export function createStage(canvas, { calm = false, onGrab, onCheer } = {}) {
     const h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    const wide = w >= 900;
+    const wide = w >= 860; // the menu moves to the side at 1100px, which leaves 876px here
     // How many units tall the view is, and how far up the floor sits.
     const height = wide ? 4.5 : 3.5;
     const floorAt = wide ? 0.2 : 0.12; // wide: clear of the strip along the bottom
