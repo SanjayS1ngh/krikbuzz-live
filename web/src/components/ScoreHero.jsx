@@ -5,6 +5,7 @@ import { createCelebration } from '../stage/celebrate.js';
 import { shoutFor } from '../stage/look.js';
 import { oversString } from '../../../server/src/cricket/engine.js';
 import { BallChip } from './BallChip.jsx';
+import { Reactions } from './Reactions.jsx';
 import { Stadium } from './Stadium.jsx';
 import Stage from './Stage.jsx';
 
@@ -74,8 +75,8 @@ export function ScoreHero({ match, connection }) {
           onCheer={throwPaper}
           ref={stage}
         />
-        <button className="button primary cheer" onClick={() => { throwPaper(); stage.current?.cheer(); }}>Cheer!</button>
       </div>
+      <Reactions onReact={(kind) => stage.current?.react(kind)} />
       <canvas ref={canvas} className="party" aria-hidden="true" />
       <div className="strip">
         <div className="strip-bat">

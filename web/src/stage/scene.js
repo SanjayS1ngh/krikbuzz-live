@@ -117,6 +117,19 @@ export function createStage(canvas, { calm = false, onGrab, onCheer } = {}) {
     if (calm) return;
     for (const a of Object.values(actors)) if (a !== held && a.figure) jump(a, 3);
   }
+  // A fan pressed an emoji button: the players feel it too, unless a ball is being played.
+  let moodLeft = 0; // seconds
+  function react(kind) {
+    if (calm || action) return;
+    moodLeft = 1.8;
+    for (const a of Object.values(actors)) if (a !== held) a.figure?.pose(kind === 'sad' ? 'gutted' : 'celebrate', 9);
+    if (kind !== 'sad') cheer();
+  }
+  function calmDown(dt) {
+    if (moodLeft <= 0) return;
+    moodLeft -= dt;
+    if (moodLeft <= 0) for (const a of Object.values(actors)) if (a !== held) a.figure?.pose('rest');
+  }
   // On a phone: dragging a player must not also scroll the page.
   function onTouchStart(e) {
     track(e.touches[0]);
@@ -197,7 +210,7 @@ export function createStage(canvas, { calm = false, onGrab, onCheer } = {}) {
   function update(dt) {
     for (const a of Object.values(actors)) if (a.figure) moveActor(a, dt);
     if (action) act(dt);
-    else restBall();
+    else { calmDown(dt); restBall(); }
     ball.rotation.x += dt * 9;
     stumps.update(dt);
     const watching = performance.now() - pointerAt < IDLE_MS;
@@ -403,10 +416,11 @@ export function createStage(canvas, { calm = false, onGrab, onCheer } = {}) {
     play(liveBall) {
       if (calm || !onScreen || document.hidden || !actors.batter.figure) return;
       if (action) { changePlayers(); stumps.reset(); }
+      if (moodLeft > 0) calmDown(moodLeft);
       action = { kind: actionFor(liveBall), t: 0, from: null };
       ball.visible = true;
     },
-    cheer,
+    react,
     dispose() {
       cancelAnimationFrame(frame);
       frame = -1; // stops run() from starting again

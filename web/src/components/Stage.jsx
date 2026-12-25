@@ -10,7 +10,7 @@ export default function Stage({ ball, batter, bowler, onCheer, ref }) {
   const [state, setState] = useState('loading'); // loading | ready | off
   const [touched, setTouched] = useState(false);
   latest.current = { batter, bowler, onCheer };
-  useImperativeHandle(ref, () => ({ cheer: () => stage.current?.cheer() }), []);
+  useImperativeHandle(ref, () => ({ react: (kind) => stage.current?.react(kind) }), []);
 
   useEffect(() => {
     let stopped = false;

@@ -58,8 +58,9 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
   `savedMatch.js` keeps the last match on the phone. Opened without internet, the scorecard shows with the time it is from,
   and the live score takes over once the connection is back. The API is never served from the saved files.
 - **Celebrations** (`web/src/stage/celebrate.js`): paper for a four, fireworks for a six, sad faces for a wicket, timed to
-  when the ball is hit. The players look at the cursor, and fans can cheer with a tap or the button. One canvas, which
-  does nothing between celebrations and is off for people who prefer reduced motion.
+  when the ball is hit. The players look at the cursor, fans can throw paper with a tap,
+  and the emoji buttons fill their own screen (`Reactions.jsx`). The canvases do nothing
+  between celebrations. People who prefer reduced motion get one still emoji instead.
 - Accessibility: keyboard access everywhere, focus kept inside the login dialog, 44 px buttons, reduced motion,
   and screen readers hear wickets, boundaries and results rather than every ball.
 
