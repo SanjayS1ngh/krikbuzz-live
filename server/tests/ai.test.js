@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { startCommentary } from '../src/ai/commentary.js';
+import { wrongClaim } from '../src/ai/claims.js';
+import { ballFacts, startCommentary } from '../src/ai/commentary.js';
 import { gameFacts } from '../src/ai/facts.js';
 import { inventedNumbers } from '../src/ai/numbers.js';
 import { createApp } from '../src/app.js';
@@ -66,13 +67,13 @@ describe('Commentary', () => {
     const onPush = (m) => seen.push(m);
     bus.on('ball', onBall);
     bus.on('broadcast', onPush);
-    const ai = fakeAi(reply([{ seq: 1, text: 'Four! That one races away.' }]));
+    const ai = fakeAi(reply([{ seq: 1, text: 'Four! What a way to start.' }]));
     start();
     await bowl([{ runsBat: 4 }]);
     await expect.poll(by).toEqual(['ai']);
     await expect.poll(() => seen.map((m) => m.type)).toEqual(['ball', 'commentary']);
-    expect(seen[1].lines).toEqual([{ seq: 1, text: 'Four! That one races away.', by: 'ai' }]);
-    expect(sentTo(ai).balls).toEqual([expect.objectContaining({ seq: 1, batter: 'Arjun Mehta', result: 'FOUR' })]);
+    expect(seen[1].lines).toEqual([{ seq: 1, text: 'Four! What a way to start.', by: 'ai' }]);
+    expect(sentTo(ai).balls).toEqual([expect.objectContaining({ seq: 1, batter: 'Arjun Mehta', event: expect.stringMatching(/^Arjun Mehta hits .+ for FOUR$/) })]);
     bus.off('ball', onBall);
     bus.off('broadcast', onPush);
   });
@@ -131,6 +132,38 @@ describe('Commentary', () => {
     await bowl([single]);
     expect(ai).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('Commentary check', () => {
+  // Real lines from the live site, 25 Dec, and what each ball really was.
+  const ball = (over) => ({
+    seq: 1, battingTeam: 'MUM', batter: 'Nikhil Joshi', bowler: 'Senthil Raj', runsBat: 0, extras: 0, extraType: null,
+    wicket: null, inningsComplete: false, score: { runs: 96, wickets: 6, overs: '12.3', target: null }, ...over,
+  });
+  const check = (text, over) => wrongClaim(text, ball(over), ballFacts(ball(over)));
+
+  it.each([
+    ['Senthil Raj hits a four from Nikhil Joshi, Mumbai Mavericks 96/6.', { runsBat: 4 }, 'the bowler is batting'],
+    ['Nikhil hits a FOUR, Mumbai finishes 96/6.', { runsBat: 4 }, 'the innings is not over'],
+    ['Nikhil Joshi scoops it for 2 runs.', { runsBat: 2 }, 'scoops'],
+    ['Senthil bowls a quick ball.', {}, 'quick'],
+    ['Nikhil Joshi bowls a tight one.', {}, 'the batter is bowling'],
+    ['Nikhil smashes a six!', { runsBat: 4 }, 'not a six'],
+    ['Four more for Joshi!', { runsBat: 1 }, 'not a four'],
+    ['Joshi is out!', {}, 'not a wicket'],
+    ['Joshi moves to 50.', { runsBat: 1 }, 'number 50'],
+  ])('drops "%s"', (text, over, reason) => expect(check(text, over)).toBe(reason));
+
+  it.each([
+    ['Joshi goes big! Six runs in one blow.', { runsBat: 6 }],
+    ['Nikhil Joshi hits Senthil Raj for FOUR, what a strike!', { runsBat: 4 }],
+    ['Raj keeps Joshi quiet, nothing from that one.', {}],
+    ['Gone! Raj gets his man, and Mumbai Mavericks are 96/6.', { wicket: 'bowled', dismissed: 'Nikhil Joshi' }],
+    ['Raj strikes! Joshi has to walk.', { wicket: 'lbw', dismissed: 'Nikhil Joshi' }],
+    ['Joshi is out, bowled by Senthil Raj!', { wicket: 'bowled', dismissed: 'Nikhil Joshi' }],
+    ['A single for Joshi keeps things ticking.', { runsBat: 1 }],
+    ['A stray one from Raj, and that is a free extra.', { extraType: 'wide', extras: 1 }],
+  ])('keeps "%s"', (text, over) => expect(check(text, over)).toBeNull());
 });
 
 describe('Number guard', () => {

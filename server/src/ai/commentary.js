@@ -1,9 +1,9 @@
 import { config } from '../config.js';
-import { ballNumber, ballOutcome, chaseText, teamName } from '../cricket/words.js';
+import { chaseText, eventText, teamName } from '../cricket/words.js';
 import { saveCommentary } from '../db/ai.js';
 import { bus } from '../events.js';
+import { wrongClaim } from './claims.js';
 import { aiReady, askGroq } from './groq.js';
-import { inventedNumbers } from './numbers.js';
 
 // One line of AI commentary for every ball, from that ball's data only.
 //
@@ -19,9 +19,13 @@ const QUEUE = 12; // balls; if the AI falls further behind, the oldest are skipp
 const REST_MS = 60_000; // after a failure, leave the AI alone for a while
 
 const ORDERS = `You are a lively cricket commentator. The user turn is JSON: "balls", in the order they were bowled.
-Write one sentence for every ball, at most 120 characters, and return it with the seq of that ball.
-Use only that ball's facts. Every number you write must appear in them. Don't invent fielders, shots, places on the ground, records or the crowd.
-Vary the wording from ball to ball. No emoji, hashtags or quotation marks.`;
+Write one sentence for every ball, at most 100 characters, and return it with the seq of that ball.
+"event" says exactly what happened and who did it. Keep the roles: the batter hits and scores, the bowler bowls.
+Say what the event means or how it feels. The score is already on screen, so mention it only for a wicket or when the innings ended.
+You don't know the kind of shot, the speed or type of delivery, where the ball went, any fielder or the crowd, so never mention them.
+Every number you write must be in that ball's facts. Vary the wording. No emoji, hashtags or quotation marks.
+Good: "Shah goes big! Six runs in one blow." "Khan keeps Shah quiet, nothing from that one." "Gone! Khan gets his man and Shah has to walk."
+Bad: "Khan hits a six" (Khan is the bowler). "Shah scoops it to fine leg" (invented).`;
 
 const FORMAT = {
   type: 'json_schema',
@@ -79,29 +83,30 @@ export function startCommentary({ watching }) {
 }
 
 async function writeLines(balls) {
-  const facts = new Map(balls.map((b) => [b.seq, ballFacts(b)]));
+  const known = new Map(balls.map((ball) => [ball.seq, { ball, facts: ballFacts(ball) }]));
   const reply = JSON.parse(await askGroq({
-    model: config.commentaryModel, system: ORDERS, data: { balls: [...facts.values()] }, format: FORMAT,
-    maxTokens: 2000, timeoutMs: 10_000, temperature: 0.8,
+    model: config.commentaryModel, system: ORDERS, data: { balls: [...known.values()].map((k) => k.facts) }, format: FORMAT,
+    maxTokens: 2000, timeoutMs: 10_000, temperature: 0.6,
   }));
   const lines = new Map(); // by seq, so a ball can't get two
   for (const { seq, text } of reply.lines) {
-    const good = facts.has(seq) && text.trim() && text.length <= 200 && inventedNumbers(text, facts.get(seq)).length === 0;
-    if (good) lines.set(seq, { seq, text: text.trim() });
+    if (!known.has(seq) || !text.trim() || text.length > 200) continue;
+    const { ball, facts } = known.get(seq);
+    const wrong = wrongClaim(text, ball, facts);
+    if (wrong) console.warn(`AI commentary line dropped (${wrong}): ${text}`);
+    else lines.set(seq, { seq, text: text.trim() });
   }
   return [...lines.values()];
 }
 
-function ballFacts(ball) {
+export function ballFacts(ball) {
   return {
     seq: ball.seq,
-    over: ball.over,
-    ball: ballNumber(ball),
-    bowler: ball.bowler,
+    event: eventText(ball),
     batter: ball.batter,
-    result: ballOutcome(ball),
-    score: `${teamName(ball.battingTeam)} ${ball.score.runs}/${ball.score.wickets}`,
-    chase: chaseText(ball, config.oversPerInnings),
-    inningsEnded: ball.inningsComplete,
+    bowler: ball.bowler,
+    score: `${teamName(ball.battingTeam)} ${ball.score.runs}/${ball.score.wickets} after ${ball.score.overs} overs`,
+    ...(ball.score.target !== null && { chase: chaseText(ball, config.oversPerInnings) }),
+    ...(ball.inningsComplete && { inningsEnded: true }),
   };
 }

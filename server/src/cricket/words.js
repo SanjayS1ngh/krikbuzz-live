@@ -41,6 +41,18 @@ export function chaseText(ball, oversPerInnings) {
   return `Need ${plural(need, 'run')} from ${plural(left, 'ball')} (${((need * 6) / left).toFixed(2)} an over)`;
 }
 
+// What happened and who did it, in one sentence that can't be misread.
+export function eventText(ball) {
+  const { batter, bowler, runsBat, extras, extraType, wicket } = ball;
+  if (wicket) return `${bowler} gets the wicket of ${batter}, out ${WICKET_TEXT[wicket]}`;
+  if (extraType === 'wide') return `${bowler} bowls a wide, ${plural(extras, 'extra run')}`;
+  if (extraType === 'noball') return `${bowler} bowls a no-ball${runsBat ? `, and ${batter} scores ${runsBat} off it` : ''}`;
+  if (extraType) return `The batters run ${plural(extras, EXTRA_NAME[extraType])}, not credited to ${batter}`;
+  if (runsBat === 6) return `${batter} hits ${bowler} for SIX`;
+  if (runsBat === 4) return `${batter} hits ${bowler} for FOUR`;
+  return runsBat === 0 ? `${bowler} bowls to ${batter}, no run` : `${batter} scores ${plural(runsBat, 'run')} off ${bowler}`;
+}
+
 // A line of commentary without any AI.
 export function plainLine(ball) {
   return `${ball.bowler} to ${ball.batter}: ${ballOutcome(ball)}. ${teamName(ball.battingTeam)} ${ball.score.runs}/${ball.score.wickets}.`;

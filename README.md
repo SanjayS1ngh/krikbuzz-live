@@ -121,7 +121,9 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
   `seq` says which ball the answer is correct for. 5 questions per fan per minute, then **429**; **503** if the AI is down.
 - **Number guard** (`server/src/ai/numbers.js`): every number the AI writes must be in the facts it was given. A commentary
   line that fails is dropped. An answer that fails is asked for once more, then replaced by "I can't answer that".
-  Limit: it can't catch a real number given to the wrong player; ready-made facts such as `topScorers` make that unlikely.
+- **Commentary check** (`server/src/ai/claims.js`): each line is also compared with its ball. Swapped roles ("the bowler
+  hits a four"), the wrong outcome, and shots, speeds or fielders that aren't in the data are dropped and logged.
+- Limit: neither catches a real number given to the wrong player in an answer; ready-made facts such as `topScorers` make that unlikely.
 - Every AI call goes through `server/src/ai/groq.js`, with a timeout. The live score never waits for the AI.
 
 ## Live feed and the demo match
