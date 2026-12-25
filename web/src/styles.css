@@ -247,6 +247,7 @@ small { font-size: .875em; font-weight: 400; }
 .chat-status, .ask-status { min-height: 1.5rem; margin-top: .4rem; }
 
 /* Loading, error, empty */
+.offline-note { padding: .75rem 1rem; background: #ffd27a; color: #231503; text-align: center; }
 .panel-state { color: var(--muted); }
 .panel-state .button { margin-top: .6rem; }
 [role='tabpanel']:focus-visible { outline-offset: -3px; }

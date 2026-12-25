@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { addMessages } from './chatState.js';
 import { addBalls, newMatchState } from './matchState.js';
+import { readMatch, saveMatch } from './savedMatch.js';
 
 // Keeps one match up to date:
 //   1. Load the current game's balls over HTTP.
@@ -12,10 +13,12 @@ import { addBalls, newMatchState } from './matchState.js';
 const SILENCE_MS = 10_000; // balls come every 2.5 s, so 10 s of silence = a dead connection
 const LONG_GAP_MS = 120_000; // away this long: load the current game afresh instead of replaying
 const MAX_RETRY_MS = 8_000;
+const SAVE_MS = 5_000; // how often the match is saved on the phone, for opening it offline
 
 export function useMatchFeed(matchId) {
   const [status, setStatus] = useState('loading'); // loading | ready | error
   const [connection, setConnection] = useState('connecting'); // connecting | live | reconnecting
+  const [savedAt, setSavedAt] = useState(null); // set while showing the saved match, not a live one
   const [match, setMatch] = useState(null);
   const [leaderboard, setLeaderboard] = useState(null); // null until it has loaded
   const [chat, setChat] = useState(null); // null until it has loaded
@@ -80,6 +83,7 @@ export function useMatchFeed(matchId) {
           state = loaded;
           lastHeard = Date.now();
           setMatch(state);
+          setSavedAt(null);
           setStatus('ready');
         }
         openSocket();
@@ -87,6 +91,17 @@ export function useMatchFeed(matchId) {
       } catch (err) {
         if (stopped) return;
         if (state) return retryLater(); // keep the last score on screen and keep trying
+        const saved = readMatch();
+        if (saved) {
+          // No internet since opening the app: show the last match, and keep trying.
+          // lastHeard stays 0, so the first success loads the current game afresh.
+          state = saved.state;
+          setMatch(state);
+          setSavedAt(saved.at);
+          setFailed({ chat: true, leaderboard: true });
+          setStatus('ready');
+          return retryLater();
+        }
         setError(err.message);
         setStatus('error');
       }
@@ -149,6 +164,9 @@ export function useMatchFeed(matchId) {
       retries = 0;
       start();
     }
+    const save = () => { if (lastHeard) saveMatch(state); }; // never save the saved copy again as new
+    const saver = setInterval(save, SAVE_MS);
+    window.addEventListener('pagehide', save);
     window.addEventListener('online', wake);
     document.addEventListener('visibilitychange', wake);
 
@@ -158,6 +176,8 @@ export function useMatchFeed(matchId) {
       stopped = true;
       clearTimeout(retryTimer);
       clearInterval(watchdog);
+      clearInterval(saver);
+      window.removeEventListener('pagehide', save);
       closeSocket();
       window.removeEventListener('online', wake);
       document.removeEventListener('visibilitychange', wake);
@@ -166,5 +186,5 @@ export function useMatchFeed(matchId) {
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const retryExtras = useCallback(() => loadExtras.current(), []);
-  return { status, connection, match, leaderboard, chat, receiveChat, commentary, failed, retryExtras, error, retry };
+  return { status, connection, savedAt, match, leaderboard, chat, receiveChat, commentary, failed, retryExtras, error, retry };
 }

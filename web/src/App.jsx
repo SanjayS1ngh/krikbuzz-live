@@ -13,16 +13,17 @@ import { Leaderboard } from './components/Leaderboard.jsx';
 import { Feed } from './components/Feed.jsx';
 import { Scorecard } from './components/Scorecard.jsx';
 import { Tabs } from './components/Tabs.jsx';
-import { EmptyState, ErrorState, LoadingState } from './components/States.jsx';
+import { EmptyState, ErrorState, LoadingState, OfflineNote } from './components/States.jsx';
 
 const MATCH_ID = 'demo';
 
 export function App() {
-  const { status, connection, match, leaderboard, chat, receiveChat, commentary, failed, retryExtras, error, retry } = useMatchFeed(MATCH_ID);
+  const { status, connection, savedAt, match, leaderboard, chat, receiveChat, commentary, failed, retryExtras, error, retry } = useMatchFeed(MATCH_ID);
   return (
     <>
       <Header />
       <main>
+        {savedAt && <OfflineNote savedAt={savedAt} />}
         {status === 'loading' && <LoadingState />}
         {status === 'error' && <ErrorState message={error} onRetry={retry} />}
         {status === 'ready' && match.balls.length === 0 && <EmptyState />}

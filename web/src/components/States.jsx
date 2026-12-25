@@ -39,3 +39,14 @@ export function PanelState({ what, failed, retry }) {
     </div>
   );
 }
+
+const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+// Opened without internet: be clear that this score is old.
+export function OfflineNote({ savedAt }) {
+  return (
+    <p className="offline-note" role="status">
+      <b>No connection.</b> This is the score from {when.format(savedAt)}. It updates when you're back online.
+    </p>
+  );
+}

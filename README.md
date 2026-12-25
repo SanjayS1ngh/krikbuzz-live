@@ -49,6 +49,9 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
   no downloaded models). They follow the cursor, can be picked up, and act out each live ball. The figures are
   original characters. The 3D file loads after the score, pauses off screen, lowers its resolution on slow
   devices, respects reduced motion, and is skipped where 3D isn't available.
+- **Installable and works offline:** the build writes a service worker (`web/src/sw.js`) that saves the app's files, and
+  `savedMatch.js` keeps the last match on the phone. Opened without internet, the scorecard shows with the time it is from,
+  and the live score takes over once the connection is back. The API is never served from the saved files.
 - Accessibility: keyboard tabs, focus kept inside the login dialog, 44 px buttons, reduced motion,
   and screen readers hear wickets, boundaries and results rather than every ball.
 
