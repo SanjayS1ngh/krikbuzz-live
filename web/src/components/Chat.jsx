@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef } from 'react';
+import { PanelState } from './States.jsx';
 import { MAX_LENGTH } from '../../../server/src/chat/rules.js';
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
-export function Chat({ messages, draft, type, send, sending, error, loggedIn, myId }) {
+export function Chat({ messages, failed, retry, draft, type, send, sending, error, loggedIn, myId }) {
   const list = useRef(null);
   const atBottom = useRef(true);
 
@@ -27,7 +28,7 @@ export function Chat({ messages, draft, type, send, sending, error, loggedIn, my
     <div className="chat">
       {/* aria-live off: a busy chat would talk over the match for screen reader users. */}
       <div className="chat-list" ref={list} onScroll={onScroll} role="log" aria-live="off" aria-label="Chat messages" tabIndex={0}>
-        {messages === null && <p className="chat-empty">Loading the chat…</p>}
+        {messages === null && <PanelState what="the chat" failed={failed} retry={retry} />}
         {messages?.length === 0 && <p className="chat-empty">No messages yet. Say something about the last ball.</p>}
         {messages?.map((m) => (
           <article key={m.id} className={m.userId === myId ? 'chat-message mine' : 'chat-message'}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { addMessages } from './chatState.js';
 import { addBalls, newMatchState } from './matchState.js';
@@ -20,6 +20,8 @@ export function useMatchFeed(matchId) {
   const [leaderboard, setLeaderboard] = useState(null); // null until it has loaded
   const [chat, setChat] = useState(null); // null until it has loaded
   const [commentary, setCommentary] = useState({}); // ball seq -> the AI's line
+  const [failed, setFailed] = useState({}); // which extras didn't load, by name
+  const loadExtras = useRef(() => {});
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0); // changing it starts everything again
 
@@ -52,6 +54,22 @@ export function useMatchFeed(matchId) {
       return next;
     }
 
+    // Chat, leaderboard and commentary. Asked for on every (re)connect, because missed ones
+    // are not replayed. If one fails, the match carries on and that panel offers a retry.
+    loadExtras.current = () => {
+      const firstSeq = state?.balls[0]?.seq ?? 1;
+      const extra = (name, path, receive) => {
+        const done = (bad) => { if (!stopped) setFailed((f) => ({ ...f, [name]: bad })); };
+        done(false);
+        api(`/matches/${matchId}/${path}`).then((d) => {
+          if (!stopped) receive(d);
+        }, () => done(true));
+      };
+      extra('leaderboard', 'leaderboard', (d) => setLeaderboard(d.leaderboard));
+      extra('chat', 'chat', (d) => receiveChat(d.messages));
+      extra('commentary', `commentary?since=${firstSeq - 1}`, (d) => receiveLines(d.commentary));
+    };
+
     async function start() {
       clearTimeout(retryTimer);
       closeSocket();
@@ -65,12 +83,7 @@ export function useMatchFeed(matchId) {
           setStatus('ready');
         }
         openSocket();
-        // Asked for on every (re)connect, because a missed leaderboard is not replayed.
-        // If it fails, the match carries on without it.
-        api(`/matches/${matchId}/leaderboard`).then((d) => { if (!stopped) setLeaderboard(d.leaderboard); }, () => {});
-        // Same for chat: merged by id, so nothing shows twice.
-        api(`/matches/${matchId}/chat`).then((d) => { if (!stopped) receiveChat(d.messages); }, () => {});
-        api(`/matches/${matchId}/commentary?since=${Math.max((state.balls[0]?.seq ?? 1) - 1, 0)}`).then((d) => { if (!stopped) receiveLines(d.commentary); }, () => {});
+        loadExtras.current();
       } catch (err) {
         if (stopped) return;
         if (state) return retryLater(); // keep the last score on screen and keep trying
@@ -152,5 +165,6 @@ export function useMatchFeed(matchId) {
   }, [matchId, attempt, receiveChat, receiveLines]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { status, connection, match, leaderboard, chat, receiveChat, commentary, error, retry };
+  const retryExtras = useCallback(() => loadExtras.current(), []);
+  return { status, connection, match, leaderboard, chat, receiveChat, commentary, failed, retryExtras, error, retry };
 }

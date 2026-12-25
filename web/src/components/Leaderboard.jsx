@@ -1,8 +1,10 @@
+import { PanelState } from './States.jsx';
+
 const SHOWN = 10;
 
 // Everyone's points, updated live when an over is scored.
-export function Leaderboard({ rows, me }) {
-  if (rows === null) return <p className="board-empty">Loading the leaderboard…</p>;
+export function Leaderboard({ rows, me, failed, retry }) {
+  if (rows === null) return <div className="board-empty"><PanelState what="the leaderboard" failed={failed} retry={retry} /></div>;
   if (rows.length === 0) return <p className="board-empty">No predictions yet. Make the first one and take the top spot.</p>;
   const top = rows.slice(0, SHOWN);
   const outside = me && !top.some((r) => r.userId === me.userId);

@@ -3,7 +3,7 @@
 export function LoadingState() {
   return (
     <div className="match" role="status">
-      <span className="sr-only">Loading the match</span>
+      <h1 className="sr-only">Loading the match</h1>
       <div className="skeleton skeleton-hero" />
       {[0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton skeleton-row" />)}
     </div>
@@ -25,6 +25,17 @@ export function EmptyState() {
     <div className="notice" role="status">
       <h1>Waiting for the first ball</h1>
       <p>The score appears here as soon as play starts.</p>
+    </div>
+  );
+}
+
+// One panel is waiting or failed, while the rest of the match works.
+export function PanelState({ what, failed, retry }) {
+  if (!failed) return <p className="panel-state">Loading {what}…</p>;
+  return (
+    <div className="panel-state" role="status">
+      <p>Couldn't load {what}.</p>
+      <button type="button" className="button" onClick={retry}>Try again</button>
     </div>
   );
 }

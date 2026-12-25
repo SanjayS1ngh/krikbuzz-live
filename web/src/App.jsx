@@ -18,7 +18,7 @@ import { EmptyState, ErrorState, LoadingState } from './components/States.jsx';
 const MATCH_ID = 'demo';
 
 export function App() {
-  const { status, connection, match, leaderboard, chat, receiveChat, commentary, error, retry } = useMatchFeed(MATCH_ID);
+  const { status, connection, match, leaderboard, chat, receiveChat, commentary, failed, retryExtras, error, retry } = useMatchFeed(MATCH_ID);
   return (
     <>
       <Header />
@@ -26,21 +26,21 @@ export function App() {
         {status === 'loading' && <LoadingState />}
         {status === 'error' && <ErrorState message={error} onRetry={retry} />}
         {status === 'ready' && match.balls.length === 0 && <EmptyState />}
-        {status === 'ready' && match.balls.length > 0 && <MatchScreen match={match} connection={connection} leaderboard={leaderboard} messages={chat} receiveChat={receiveChat} commentary={commentary} />}
+        {status === 'ready' && match.balls.length > 0 && <MatchScreen match={match} connection={connection} leaderboard={leaderboard} messages={chat} receiveChat={receiveChat} commentary={commentary} failed={failed} retryExtras={retryExtras} />}
       </main>
     </>
   );
 }
 
-function MatchScreen({ match, connection, leaderboard, messages, receiveChat, commentary }) {
+function MatchScreen({ match, connection, leaderboard, messages, receiveChat, commentary, failed, retryExtras }) {
   const asking = useAsk(MATCH_ID);
   const chatting = useChat(MATCH_ID, receiveChat);
   const predictions = usePredictions(MATCH_ID, match, leaderboard);
   const wide = useMediaQuery('(min-width: 900px)');
   const feed = <Feed balls={match.balls} commentary={commentary} />;
   const card = <Scorecard match={match} />;
-  const board = <Leaderboard rows={leaderboard} me={predictions.me} />;
-  const chat = <Chat messages={messages} {...chatting} />;
+  const board = <Leaderboard rows={leaderboard} failed={failed.leaderboard} retry={retryExtras} me={predictions.me} />;
+  const chat = <Chat messages={messages} failed={failed.chat} retry={retryExtras} {...chatting} />;
   const ask = <Ask {...asking} />;
   return (
     <div className="match">

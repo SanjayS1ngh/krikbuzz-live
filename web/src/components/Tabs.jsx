@@ -30,7 +30,7 @@ export function Tabs({ label, tabs }) {
         ))}
       </div>
       {tabs.map((t) => (
-        <div key={t.id} id={`panel-${t.id}`} role="tabpanel" aria-labelledby={`tab-${t.id}`} hidden={t.id !== active}>
+        <div key={t.id} id={`panel-${t.id}`} role="tabpanel" tabIndex={0} aria-labelledby={`tab-${t.id}`} hidden={t.id !== active}>
           {t.id === active && t.content}
         </div>
       ))}
