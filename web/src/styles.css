@@ -218,9 +218,8 @@ small { font-size: .875em; font-weight: 400; }
 .leaderboard .mine .fan { font-weight: 600; }
 .board-empty { padding: 1rem 1rem 1.5rem; color: var(--muted); }
 
-/* Commentary, one line per over */
-.commentary { padding: .7rem 1rem; border-bottom: 1px solid var(--line); background: var(--card); }
-.ai-tag { margin-right: .5rem; padding: .05rem .4rem; border-radius: 5px; background: var(--accent); color: var(--on-accent); font: 700 .875rem var(--display); }
+/* The AI's line for a ball */
+.ball p .commentary { display: block; margin-top: .15rem; color: var(--ink); font-size: 1rem; animation: arrive .35s ease-out; }
 
 /* Ask the match */
 .ask { padding: .75rem 1rem 1.5rem; }

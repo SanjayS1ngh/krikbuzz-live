@@ -29,6 +29,7 @@ export async function gameFacts(matchId) {
     facts: {
       now: {
         ...situation(now),
+        over: now.over,
         oversPerInnings: config.oversPerInnings,
         inningsFinished: now.inningsComplete,
         lastBalls: both.at(-1).slice(-12).map((r) => nameBall(publicBall(r))),
@@ -42,11 +43,16 @@ function inningsFacts(rows) {
   const state = replayInnings(rows, config.oversPerInnings);
   const balls = rows.map(publicBall);
   return {
+    inningsOfGame: state.innings % 2 === 1 ? 1 : 2,
     batting: teamName(state.battingTeam),
     bowling: teamName(state.bowlingTeam),
     total: `${state.runs}/${state.wickets} in ${oversString(state.legalBalls)} overs`,
     target: state.target,
     extras: balls.reduce((sum, b) => sum + b.extras, 0),
+    fours: balls.filter((b) => b.runsBat === 4).length,
+    sixes: balls.filter((b) => b.runsBat === 6).length,
+    topScorers: best(state.batters, (b) => b.runs),
+    mostWickets: best(state.bowlers, (b) => b.wickets),
     batters: Object.entries(state.batters).map(([name, b]) => ({
       name, runs: b.runs, balls: b.balls, fours: b.fours, sixes: b.sixes,
       strikeRate: b.balls ? Math.round((b.runs * 1000) / b.balls) / 10 : null,
@@ -60,22 +66,14 @@ function inningsFacts(rows) {
   };
 }
 
+// Everyone who shares the highest figure: a tie must not look like one winner.
+function best(players, figure) {
+  const top = Math.max(0, ...Object.values(players).map(figure));
+  return { figure: top, names: top === 0 ? [] : Object.keys(players).filter((name) => figure(players[name]) === top) };
+}
+
 function overs(balls) {
   const list = [];
   for (const ball of balls) (list[ball.over - 1] ??= []).push(ball);
   return list;
-}
-
-// One finished over, for the commentary.
-export async function overFacts(ball) {
-  const rows = await inningsBalls(ball.matchId, ball.innings);
-  const balls = rows.filter((r) => r.seq <= ball.seq).map(publicBall).filter((b) => b.over === ball.over);
-  return {
-    over: ball.over,
-    bowler: ball.bowler,
-    runsInOver: runsOf(balls),
-    wicketsInOver: balls.filter((b) => b.wicket).length,
-    balls: balls.map(nameBall),
-    ...situation(ball),
-  };
 }

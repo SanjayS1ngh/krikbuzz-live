@@ -14,10 +14,10 @@ export const config = {
   // AI moderation. A fan waits for the answer, so give up quickly and use the rules.
   moderationModel: process.env.MODERATION_MODEL || 'openai/gpt-oss-20b',
   moderationTimeoutMs: 3000,
-  // AI commentary: at most one AI line per gap, to stay inside Groq's daily limit.
-  // Overs in between get a plain line written by our own code.
+  // AI commentary: one request per gap, covering every ball since the last one.
+  // One request per ball would be 24 a minute, more than Groq's smaller plans allow.
   commentaryModel: process.env.COMMENTARY_MODEL || 'openai/gpt-oss-20b',
-  commentaryGapMs: Number(process.env.COMMENTARY_GAP_MS) || 60_000,
+  commentaryGapMs: Number(process.env.COMMENTARY_GAP_MS) || 12_000,
   // Ask the match: at most askLimit questions per fan in any askWindowMs.
   askModel: process.env.ASK_MODEL || 'openai/gpt-oss-120b',
   askLimit: Number(process.env.ASK_LIMIT) || 5,

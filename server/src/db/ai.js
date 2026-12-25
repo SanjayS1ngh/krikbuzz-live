@@ -1,28 +1,29 @@
+import { plainLine } from '../cricket/words.js';
+import { publicBall } from './balls.js';
 import { query, transaction } from './pool.js';
 import { waitTime } from './rateLimit.js';
 
 // All SQL for the commentary and "Ask the match".
 
-export async function saveCommentary(matchId, { innings, over, text, by }) {
-  const { rows } = await query(
-    `INSERT INTO commentary (match_id, innings, over_number, body, written_by) VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (match_id, innings, over_number) DO NOTHING RETURNING *`,
-    [matchId, innings, over, text, by],
+// lines: [{ seq, text }]
+export async function saveCommentary(matchId, lines) {
+  await query(
+    `INSERT INTO commentary (match_id, seq, body)
+     SELECT $1, * FROM unnest($2::int[], $3::text[]) ON CONFLICT DO NOTHING`,
+    [matchId, lines.map((l) => l.seq), lines.map((l) => l.text)],
   );
-  return rows[0] ? publicLine(rows[0]) : null;
 }
 
-// The newest lines first. 40 = a whole game.
-export async function recentCommentary(matchId, limit = 40) {
+// One line for every ball after `since`, in order: the AI's, or else a plain one.
+export async function commentarySince(matchId, since, limit) {
   const { rows } = await query(
-    'SELECT * FROM commentary WHERE match_id = $1 ORDER BY innings DESC, over_number DESC LIMIT $2',
-    [matchId, limit],
+    `SELECT b.*, c.body FROM balls b LEFT JOIN commentary c USING (match_id, seq)
+     WHERE b.match_id = $1 AND b.seq > $2 ORDER BY b.seq LIMIT $3`,
+    [matchId, since, limit],
   );
-  return rows.map(publicLine);
-}
-
-function publicLine(row) {
-  return { innings: row.innings, over: row.over_number, text: row.body, by: row.written_by };
+  return rows.map((row) => ({
+    seq: row.seq, text: row.body ?? plainLine(publicBall(row)), by: row.body ? 'ai' : 'template',
+  }));
 }
 
 // Returns { id } or { retryAfterMs }.

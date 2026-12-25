@@ -1,12 +1,12 @@
--- One line of commentary per over.
+-- The AI's line for a ball. Balls without one get a plain line from our own code
+-- when they are read, so only the AI's words need storing.
 CREATE TABLE commentary (
-  match_id    TEXT NOT NULL REFERENCES matches(id),
-  innings     INTEGER NOT NULL,
-  over_number INTEGER NOT NULL,
-  body        TEXT NOT NULL,
-  written_by  TEXT NOT NULL CHECK (written_by IN ('ai', 'template')),
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (match_id, innings, over_number)
+  match_id   TEXT NOT NULL,
+  seq        INTEGER NOT NULL,
+  body       TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, seq),
+  FOREIGN KEY (match_id, seq) REFERENCES balls (match_id, seq)
 );
 
 -- "Ask the match": every question, for the rate limit and to see what fans ask.

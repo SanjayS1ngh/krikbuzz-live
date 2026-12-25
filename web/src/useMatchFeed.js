@@ -19,13 +19,13 @@ export function useMatchFeed(matchId) {
   const [match, setMatch] = useState(null);
   const [leaderboard, setLeaderboard] = useState(null); // null until it has loaded
   const [chat, setChat] = useState(null); // null until it has loaded
-  const [commentary, setCommentary] = useState({}); // "innings-over" -> line
+  const [commentary, setCommentary] = useState({}); // ball seq -> the AI's line
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0); // changing it starts everything again
 
   const receiveChat = useCallback((messages) => setChat((list) => addMessages(list ?? [], messages)), []);
   const receiveLines = useCallback((lines) => setCommentary((known) => ({
-    ...known, ...Object.fromEntries(lines.map((l) => [`${l.innings}-${l.over}`, l])),
+    ...known, ...Object.fromEntries(lines.filter((l) => l.by === 'ai').map((l) => [l.seq, l.text])),
   })), []);
 
   useEffect(() => {
@@ -70,7 +70,7 @@ export function useMatchFeed(matchId) {
         api(`/matches/${matchId}/leaderboard`).then((d) => { if (!stopped) setLeaderboard(d.leaderboard); }, () => {});
         // Same for chat: merged by id, so nothing shows twice.
         api(`/matches/${matchId}/chat`).then((d) => { if (!stopped) receiveChat(d.messages); }, () => {});
-        api(`/matches/${matchId}/commentary`).then((d) => { if (!stopped) receiveLines(d.commentary); }, () => {});
+        api(`/matches/${matchId}/commentary?since=${Math.max((state.balls[0]?.seq ?? 1) - 1, 0)}`).then((d) => { if (!stopped) receiveLines(d.commentary); }, () => {});
       } catch (err) {
         if (stopped) return;
         if (state) return retryLater(); // keep the last score on screen and keep trying
@@ -96,7 +96,7 @@ export function useMatchFeed(matchId) {
           setMatch(state);
         }
         if (message.type === 'leaderboard') setLeaderboard(message.leaderboard);
-        if (message.type === 'commentary') receiveLines([message.commentary]);
+        if (message.type === 'commentary') receiveLines(message.lines);
         if (message.type === 'chat') receiveChat([message.message]);
       };
       ws.onclose = retryLater;

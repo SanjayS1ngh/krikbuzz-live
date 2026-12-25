@@ -17,7 +17,7 @@ async function bowl(sim, n, forced) {
 }
 
 beforeEach(async () => {
-  await query('TRUNCATE balls');
+  await query('TRUNCATE balls CASCADE');
 });
 
 afterAll(closePool);

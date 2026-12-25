@@ -41,6 +41,11 @@ export function chaseText(ball, oversPerInnings) {
   return `Need ${plural(need, 'run')} from ${plural(left, 'ball')} (${((need * 6) / left).toFixed(2)} an over)`;
 }
 
+// A line of commentary without any AI.
+export function plainLine(ball) {
+  return `${ball.bowler} to ${ball.batter}: ${ballOutcome(ball)}. ${teamName(ball.battingTeam)} ${ball.score.runs}/${ball.score.wickets}.`;
+}
+
 function capital(s) {
   return s[0].toUpperCase() + s.slice(1);
 }

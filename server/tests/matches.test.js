@@ -28,7 +28,7 @@ async function tokenFor(role) {
 }
 
 beforeEach(async () => {
-  await query('TRUNCATE balls');
+  await query('TRUNCATE balls CASCADE');
   await query('TRUNCATE users RESTART IDENTITY CASCADE');
 });
 

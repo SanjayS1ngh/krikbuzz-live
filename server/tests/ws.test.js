@@ -16,7 +16,7 @@ let base;
 let open = [];
 
 beforeEach(async () => {
-  await query('TRUNCATE balls');
+  await query('TRUNCATE balls CASCADE');
   server = createServer(createApp());
   hub = attachHub(server);
   await new Promise((r) => server.listen(0, r));

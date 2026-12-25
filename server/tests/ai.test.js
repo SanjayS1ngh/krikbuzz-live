@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { numbersMatch, startCommentary } from '../src/ai/commentary.js';
+import { startCommentary } from '../src/ai/commentary.js';
 import { gameFacts } from '../src/ai/facts.js';
+import { inventedNumbers } from '../src/ai/numbers.js';
 import { createApp } from '../src/app.js';
 import { signToken } from '../src/auth/tokens.js';
 import { config } from '../src/config.js';
@@ -28,7 +29,6 @@ const ask = (question, auth = token) => request(app).post('/api/matches/demo/ask
 const lines = async () => (await request(app).get(COMMENTARY)).body.commentary;
 async function bowl(outcomes) { for (const o of outcomes) await sim.step(o); }
 const single = { runsBat: 1 };
-const dot = {};
 
 beforeEach(async () => {
   vi.stubEnv('GROQ_API_KEY', ''); // never the real AI in tests
@@ -48,57 +48,100 @@ afterAll(closePool);
 
 describe('Commentary', () => {
   const start = (watching = true) => { stop = startCommentary({ watching: () => watching }); };
+  const reply = (lines) => JSON.stringify({ lines });
+  const by = async () => (await lines()).map((l) => l.by);
 
-  it('without the AI, writes a correct plain line when the over ends, and pushes it', async () => {
-    const pushed = [];
-    const listen = (m) => { if (m.type === 'commentary') pushed.push(m); };
-    bus.on('broadcast', listen);
-    start();
-    await bowl([{ runsBat: 4 }, single, dot, { wicket: 'bowled' }, dot]);
-    expect(await lines()).toEqual([]);
-    await bowl([{ extraType: 'wide', extraRuns: 1 }, dot]);
-    await expect.poll(lines).toHaveLength(1);
-    const [line] = await lines();
-    expect(line).toMatchObject({ innings: 1, over: 1, by: 'template' });
-    expect(line.text).toMatch(/^6 runs and 1 wicket from .+'s over\. Mumbai Mavericks are 6\/1\.$/);
-    expect(pushed).toEqual([{ type: 'commentary', matchId: 'demo', commentary: line }]);
-    bus.off('broadcast', listen);
+  it('has a plain line for every ball, even without the AI', async () => {
+    await bowl([{ runsBat: 4 }, { extraType: 'wide', extraRuns: 1 }, { wicket: 'bowled' }]);
+    const all = await lines();
+    expect(all.map((l) => l.seq)).toEqual([1, 2, 3]);
+    expect(all[0]).toMatchObject({ by: 'template', text: expect.stringMatching(/ to Arjun Mehta: FOUR\. Mumbai Mavericks 4\/0\.$/) });
+    expect((await request(app).get(`${COMMENTARY}?since=2`)).body.commentary).toHaveLength(1);
+    expect((await request(app).get(`${COMMENTARY}?since=x`)).status).toBe(400);
   });
 
-  it('uses the AI once per gap', async () => {
-    const ai = fakeAi('Tidy over, just 6 from it.');
+  it('stores and pushes the AI line, after the ball itself', async () => {
+    const seen = [];
+    const onBall = (b) => seen.push(b);
+    const onPush = (m) => seen.push(m);
+    bus.on('ball', onBall);
+    bus.on('broadcast', onPush);
+    const ai = fakeAi(reply([{ seq: 1, text: 'Four! That one races away.' }]));
     start();
-    await bowl(Array(12).fill(single));
-    await expect.poll(lines).toHaveLength(2);
-    expect((await lines()).map((l) => l.by).sort()).toEqual(['ai', 'template']);
+    await bowl([{ runsBat: 4 }]);
+    await expect.poll(by).toEqual(['ai']);
+    await expect.poll(() => seen.map((m) => m.type)).toEqual(['ball', 'commentary']);
+    expect(seen[1].lines).toEqual([{ seq: 1, text: 'Four! That one races away.', by: 'ai' }]);
+    expect(sentTo(ai).balls).toEqual([expect.objectContaining({ seq: 1, batter: 'Arjun Mehta', result: 'FOUR' })]);
+    bus.off('ball', onBall);
+    bus.off('broadcast', onPush);
+  });
+
+  it('the next request covers every ball bowled since the last one', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const ai = fakeAi(reply([{ seq: 1, text: 'One run.' }]));
+    start();
+    await bowl([single]);
+    await expect.poll(by).toEqual(['ai']);
+    await bowl([single, single]);
     expect(ai).toHaveBeenCalledTimes(1);
-    expect(sentTo(ai)).toMatchObject({ over: 1, runsInOver: 6, wicketsInOver: 0 });
+    now.mockReturnValue(1_000_000 + config.commentaryGapMs);
+    await bowl([single]);
+    await expect.poll(() => ai.mock.calls.length).toBe(2);
+    expect(JSON.parse(JSON.parse(ai.mock.calls[1][1].body).messages[1].content).balls.map((b) => b.seq)).toEqual([2, 3, 4]);
+  });
+
+  it('a stuck AI never holds up the balls', async () => {
+    fakeAi(() => new Promise(() => {}));
+    start();
+    await bowl(Array(6).fill(single));
+    expect(await by()).toEqual(Array(6).fill('template'));
+  });
+
+  it('drops lines with invented numbers, unknown balls or no text, and keeps the good one', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(0);
+    const ai = fakeAi(reply([
+      { seq: 1, text: 'He moves to 99!' }, { seq: 2, text: ' ' }, { seq: 3, text: 'Another single.' }, { seq: 50, text: 'What?' },
+    ]));
+    start(true);
+    vi.stubEnv('GROQ_API_KEY', '');
+    await bowl([single, single]);
+    vi.stubEnv('GROQ_API_KEY', 'test-key');
+    await bowl([single]);
+    await expect.poll(by).toEqual(['template', 'template', 'ai']);
+    expect(ai).toHaveBeenCalledTimes(1);
+    now.mockRestore();
   });
 
   it('does not ask the AI when nobody is watching', async () => {
-    const ai = fakeAi('Hello');
+    const ai = fakeAi(reply([]));
     start(false);
-    await bowl(Array(6).fill(single));
-    await expect.poll(lines).toHaveLength(1);
+    await bowl([single, single]);
     expect(ai).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['invents a number', 'He has 99 now!'],
-    ['is down', () => new Response('', { status: 429 })],
-  ])('falls back to the plain line when the AI %s', async (_, reply) => {
+  it('gives a failing AI a rest', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    fakeAi(reply);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const ai = fakeAi(() => new Response('', { status: 429 }));
     start();
-    await bowl(Array(6).fill(single));
-    await expect.poll(lines).toHaveLength(1);
-    expect((await lines())[0].by).toBe('template');
+    await bowl([single]);
+    await expect.poll(() => console.error.mock.calls.length).toBe(1);
+    now.mockReturnValue(1_000_000 + config.commentaryGapMs);
+    await bowl([single]);
+    expect(ai).toHaveBeenCalledTimes(1);
   });
+});
 
-  it('numbersMatch compares whole numbers', () => {
-    expect(numbersMatch('12 off the over', { runs: 12 })).toBe(true);
-    expect(numbersMatch('1 off the over', { runs: 12 })).toBe(false);
-  });
+describe('Number guard', () => {
+  it.each([
+    ['12 off the over', { runs: 12 }, []],
+    ['1 off the over', { runs: 12 }, [1]],
+    ['run rate 6', { rate: '6.00' }, []],
+    ['स्कोर १२', { runs: 12 }, []],
+    ['1,000 runs', { runs: 10 }, [1000]],
+    ['no numbers here', {}, []],
+  ])('"%s" with %j', (text, facts, invented) => expect(inventedNumbers(text, facts)).toEqual(invented));
 });
 
 describe('Ask the match', () => {
@@ -114,6 +157,23 @@ describe('Ask the match', () => {
     expect(facts.innings[0].batters[0]).toMatchObject({ name: 'Arjun Mehta', runs: 10, balls: 3, status: 'out' });
     const { rows } = await query('SELECT question, answer FROM questions');
     expect(rows).toEqual([{ question: 'What is the score?', answer: 'Mumbai are 10/1.' }]);
+  });
+
+  it('names the top scorer in the facts, and everyone in a tie', async () => {
+    await bowl([{ runsBat: 4 }, single, { runsBat: 4 }, single]); // Arjun 4+1, Rohan 4+1
+    const { facts } = await gameFacts('demo');
+    expect(facts.innings[0].topScorers).toEqual({ figure: 5, names: ['Arjun Mehta', 'Rohan Kulkarni'] });
+    expect(facts.innings[0].mostWickets).toEqual({ figure: 0, names: [] });
+  });
+
+  it('never passes on an invented number: asks once more, then says it cannot answer', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await bowl([single]);
+    const ai = fakeAi('He has 7341 career runs.');
+    const res = await ask('How many career runs?');
+    expect(res.status).toBe(200);
+    expect(res.body.answer).toBe("I can't answer that from the match data I have.");
+    expect(ai).toHaveBeenCalledTimes(2);
   });
 
   it('knows both innings during a chase', async () => {

@@ -69,7 +69,7 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 | GET | `/api/matches/:id/leaderboard` → `{leaderboard}` | ✅ done |
 | GET | `/api/matches/:id/chat` → `{messages}`, the latest 50, oldest first | ✅ done |
 | POST | `/api/matches/:id/chat` (Bearer) `{text}` → `{message}` | ✅ done |
-| GET | `/api/matches/:id/commentary` → `{commentary}`, one line per over, newest first | ✅ done |
+| GET | `/api/matches/:id/commentary?since=<seq>` → `{commentary}`, one line per ball | ✅ done |
 | POST | `/api/matches/:id/ask` (Bearer) `{question}` → `{answer, seq}` | ✅ done |
 | WS | `/ws?matchId=<id>&since=<seq>` → every ball as `{"type":"ball","seq":...}` | ✅ done |
 
@@ -113,12 +113,15 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 
 - **Our engine does the sums, the AI does the words.** `server/src/ai/facts.js` rebuilds the scorecard with the same
   rules engine as the scoreboard and hands the AI finished numbers.
-- **Commentary:** one line after every over, pushed as `{"type":"commentary", ...}`. The AI writes it only when someone is
-  watching and at most once a minute (`COMMENTARY_GAP_MS`), because an endless match would use up Groq's daily limit.
-  Other overs get a plain line from our own code; `by` says which (`ai` or `template`), and the app labels AI lines.
-- An AI line with a number that isn't in the facts is thrown away and the plain line is used.
-- **Ask the match:** the whole current game goes along as facts, with orders to answer only from them. `seq` says which
-  ball the answer is correct for. 5 questions per fan per minute, then **429**; **503** if the AI is unavailable.
+- **Commentary:** one AI line for every ball, from that ball's data only. The ball is sent first and its line follows,
+  pushed as `{"type":"commentary","lines":[{seq,text,by}]}`, so the AI can never hold up the score. One request writes
+  the lines for every ball since the last request (`COMMENTARY_GAP_MS`, 12 s), and none are made while nobody is watching.
+  A ball without an AI line gets a plain one from our own code; `by` says which (`ai` or `template`).
+- **Ask the match:** the whole current game goes along as facts, with orders to answer only from them and to refuse the rest.
+  `seq` says which ball the answer is correct for. 5 questions per fan per minute, then **429**; **503** if the AI is down.
+- **Number guard** (`server/src/ai/numbers.js`): every number the AI writes must be in the facts it was given. A commentary
+  line that fails is dropped. An answer that fails is asked for once more, then replaced by "I can't answer that".
+  Limit: it can't catch a real number given to the wrong player; ready-made facts such as `topScorers` make that unlikely.
 - Every AI call goes through `server/src/ai/groq.js`, with a timeout. The live score never waits for the AI.
 
 ## Live feed and the demo match

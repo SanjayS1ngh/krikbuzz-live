@@ -17,13 +17,15 @@ export function Feed({ balls, commentary }) {
             <p>{plural(over.runs, 'run')}{over.wickets > 0 && `, ${plural(over.wickets, 'wicket')}`}</p>
             <p className="over-score">{over.battingTeam} {over.score.runs}/{over.score.wickets}</p>
           </header>
-          <Commentary line={commentary[over.key]} />
           <ol>
             {over.balls.map((ball) => (
               <li key={ball.seq} className="ball">
                 <span className="ball-number">{ballNumber(ball)}</span>
                 <BallChip ball={ball} decorative />
-                <p><strong>{ballOutcome(ball)}</strong><span>{ball.bowler} to {ball.batter}</span></p>
+                <p>
+                  <strong>{ballOutcome(ball)}</strong><span>{ball.bowler} to {ball.batter}</span>
+                  {commentary[ball.seq] && <span className="commentary">{commentary[ball.seq]}</span>}
+                </p>
               </li>
             ))}
           </ol>
@@ -34,10 +36,4 @@ export function Feed({ balls, commentary }) {
       )}
     </div>
   );
-}
-
-// The AI label only appears on lines the AI really wrote.
-function Commentary({ line }) {
-  if (!line) return null;
-  return <p className="commentary">{line.by === 'ai' && <span className="ai-tag">AI</span>}{line.text}</p>;
 }
