@@ -1,16 +1,15 @@
 // Celebrations over the live page, drawn on one see-through canvas:
-//   paper      a four: strips of paper in the batting team's colours
-//   fireworks  a six: rockets from behind the stands, and paper too
-//   tears      a wicket: sad faces float up while the ground goes dark
-// and for the fan's own taps: cheer() throws a handful of paper where they click,
-// react() fills the screen with emoji.
+//   a four     paper in the batting team's colours, and a few happy emoji
+//   a six      fireworks from behind the stands, paper and happy emoji
+//   a wicket   the ground goes dark, with a few sad emoji
+// and for the fan's own taps: cheer() throws paper where they click, react() shows
+// a few emoji. Touching an emoji pops it.
 //
 // Nothing runs between celebrations, so it costs a phone nothing then.
 
 const PARTY = ['#f4a132', '#ffffff', '#1fa08f', '#e2477d', '#ffd76a'];
 const TEAM = { MUM: ['#f4a132', '#ffc56e', '#1fa08f', '#ffffff'], CHE: ['#f6ead6', '#e2477d', '#a32a58', '#ffffff'] };
-const SAD = ['😢', '😭', '💔', '😞'];
-// The emoji buttons. Sadness rains down; everything else flies up.
+// The emoji buttons, and what a boundary or a wicket brings by itself.
 const REACT = {
   celebrate: ['🎉', '🥳', '🎊', '🏆', '🙌', '🎈'],
   clap: ['👏', '🙌', '💪', '👍'],
@@ -18,6 +17,8 @@ const REACT = {
   love: ['❤️', '😍', '🧡', '💙', '🥰'],
   sad: ['💔', '😢', '😭', '😞', '🥺'],
 };
+const EMOJI = 12; // for one tap or one big moment
+const MOST_EMOJI = 30; // at once, however fast someone taps
 const MAX = 420; // pieces in the air at once
 const DELAY = 0.75; // seconds until the ball has been hit on the pitch
 
@@ -40,7 +41,8 @@ function emojiPicture(face) {
   return drawn.get(face);
 }
 
-export function createCelebration(canvas) {
+// room(): where emoji may appear, so they never cover the score. { top, bottom } in the page.
+export function createCelebration(canvas, room) {
   const g = canvas.getContext('2d');
   let pieces = [];
   let later = []; // { at, run }: things that start in a moment
@@ -79,6 +81,37 @@ export function createCelebration(canvas) {
     }
   }
 
+  // A few emoji pop up here and there, one after another, then shrink and fade away.
+  function emoji(kind) {
+    const box = canvas.getBoundingClientRect();
+    const { top, bottom } = room();
+    const from = top - box.top;
+    const tall = Math.max(bottom - top, 80);
+    const already = pieces.filter((p) => p.type === 'face').length;
+    // One in each cell of a 4 x 3 grid, a little off centre: spread out, but not in rows.
+    for (let i = 0; i < Math.min(EMOJI, MOST_EMOJI - already); i++) {
+      const place = (i * 5) % EMOJI; // jumps around the grid
+      add({
+        type: 'face', face: REACT[kind][i % REACT[kind].length], sway: between(0, 6), age: -i * 0.07, life: between(2, 2.7),
+        x: w * (((place % 4) + between(0.2, 0.8)) / 4), y: from + tall * ((Math.floor(place / 4) + between(0.2, 0.8)) / 3),
+        vx: 0, vy: kind === 'sad' ? 20 : -20, size: between(30, 44) * (w > 800 ? 1.15 : 0.9),
+      });
+    }
+  }
+
+  // The cursor or a finger on an emoji pops it.
+  function touch(e) {
+    if (!frame) return;
+    const box = canvas.getBoundingClientRect();
+    const x = e.clientX - box.left;
+    const y = e.clientY - box.top;
+    for (const p of pieces) {
+      if (p.type === 'face' && p.age > 0.25 && !p.popped && Math.hypot(p.x - x, p.y - y) < p.size * 0.7) p.popped = p.age;
+    }
+  }
+  window.addEventListener('pointermove', touch);
+  window.addEventListener('pointerdown', touch);
+
   function rocket(x, top) {
     const rise = 0.55;
     add({ type: 'rocket', x, y: h * 0.55, vx: 0, vy: (top - h * 0.55) / rise, life: rise, color: '#fff1c9' });
@@ -116,7 +149,7 @@ export function createCelebration(canvas) {
     g.clearRect(0, 0, w, h);
     if (gloom > 0) {
       gloom -= dt;
-      g.fillStyle = `rgb(3 12 24 / ${Math.min(gloom, 2.4 - gloom, 0.6) * 0.75})`;
+      g.fillStyle = `rgb(3 12 24 / ${Math.min(gloom, 2.4 - gloom, 0.6) * 0.6})`;
       if (gloom > 0) g.fillRect(0, 0, w, h);
     }
     for (const p of pieces) draw(p, dt);
@@ -128,6 +161,7 @@ export function createCelebration(canvas) {
 
   function draw(p, dt) {
     p.age += dt;
+    if (p.age < 0) return; // its turn hasn't come yet
     const left = Math.max(1 - p.age / p.life, 0);
     if (p.type === 'paper') { // thrown fast, then drifts down
       p.vx *= 1 - 2.2 * dt;
@@ -136,7 +170,7 @@ export function createCelebration(canvas) {
       p.vx *= 1 - 1.9 * dt;
       p.vy = p.vy * (1 - 1.9 * dt) + 130 * dt;
     }
-    p.x += (p.vx + (p.type === 'paper' || p.type === 'face' ? Math.sin(p.age * 3 + p.sway) * 38 : 0)) * dt;
+    p.x += (p.vx + (p.type === 'paper' ? Math.sin(p.age * 3 + p.sway) * 38 : 0)) * dt;
     p.y += p.vy * dt;
     g.globalAlpha = Math.min(left * 3, 1);
 
@@ -150,7 +184,20 @@ export function createCelebration(canvas) {
       g.fillRect(-p.size / 2, (-p.size * p.long) / 2, p.size, p.size * p.long);
       g.restore();
     } else if (p.type === 'face') {
-      const size = p.size * 1.25 * Math.min(p.age * 6, 1); // pops up to full size
+      let shown = 1 - Math.max(p.age / p.life - 0.5, 0) * 2; // from halfway, fades to nothing
+      let grow = Math.min(p.age / 0.28, 1);
+      grow *= 2.1 - 1.1 * grow; // pops up a little too big, then settles
+      if (p.popped) {
+        const k = (p.age - p.popped) / 0.22;
+        if (k >= 1) p.age = p.life;
+        shown = Math.max(1 - k, 0);
+        grow = 1 + k * 0.9;
+      } else {
+        shown = shown * shown * (3 - 2 * shown);
+        grow *= 0.6 + 0.4 * shown;
+      }
+      g.globalAlpha = Math.min(Math.max(shown, 0), 1);
+      const size = p.size * 1.25 * grow;
       g.save();
       g.translate(p.x, p.y);
       g.rotate(Math.sin(p.age * 2.5 + p.sway) * 0.3);
@@ -169,21 +216,17 @@ export function createCelebration(canvas) {
   }
 
   const SHOWS = {
-    FOUR: (team) => cannons(TEAM[team], 110),
+    FOUR: (team) => { cannons(TEAM[team], 50); emoji('celebrate'); },
     SIX: (team) => {
-      cannons(TEAM[team], 90);
+      cannons(TEAM[team], 50);
+      emoji('celebrate');
       const spots = [[0.12, 0.2], [0.88, 0.16], [0.24, 0.1], [0.77, 0.27], [0.5, 0.08]];
       spots.forEach(([x, y], i) => later.push({ at: time + i * 0.28, run: () => rocket(w * x, h * y) }));
     },
     OUT: () => {
       pieces = []; // no party left over from the last ball
       gloom = 2.4;
-      for (let i = 0; i < 16; i++) {
-        later.push({
-          at: time + i * 0.07,
-          run: () => add({ type: 'face', face: any(SAD), x: w * between(0.04, 0.96), y: h + 20, vx: 0, vy: -h * between(0.3, 0.5), life: between(2, 2.8), size: between(34, 62), sway: between(0, 6) }),
-        });
-      }
+      emoji('sad');
     },
   };
 
@@ -192,21 +235,9 @@ export function createCelebration(canvas) {
     play(what, team) {
       if (start()) later.push({ at: time + DELAY, run: () => SHOWS[what](team) });
     },
-    // One of the emoji buttons: emoji across the whole canvas, more of them on a big screen.
+    // One of the emoji buttons.
     react(kind) {
-      if (!start()) return;
-      const down = kind === 'sad';
-      const count = w > 800 ? 170 : 90;
-      for (let i = 0; i < count; i++) {
-        later.push({
-          at: time + Math.random() * 1.3,
-          run: () => add({
-            type: 'face', face: any(REACT[kind]), x: w * between(0.02, 0.98), y: down ? -40 : h + 35, vx: 0,
-            vy: (down ? 1 : -1) * h * between(0.32, 0.62), life: between(2, 3), size: between(30, 78), sway: between(0, 6),
-          }),
-        });
-      }
-      if (kind === 'celebrate') cannons(PARTY, 90);
+      if (start()) emoji(kind);
     },
     // A fan's own handful of paper, where they clicked.
     cheer(clientX, clientY) {
@@ -218,6 +249,8 @@ export function createCelebration(canvas) {
     },
     dispose() {
       cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', touch);
+      window.removeEventListener('pointerdown', touch);
       pieces = [];
       later = [];
     },

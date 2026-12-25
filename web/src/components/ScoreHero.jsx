@@ -24,13 +24,18 @@ export function ScoreHero({ match, connection }) {
   const bowler = innings.bowler ?? innings.lastOverBowler;
   const figures = innings.bowlers[bowler];
 
-  // Paper for a four, fireworks for a six, sad faces for a wicket.
+  // Celebrations. Emoji keep to the space between the score and the buttons.
   const canvas = useRef(null);
   const party = useRef(null);
   const stage = useRef(null);
+  const screen = useRef(null);
+  const buttons = useRef(null);
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    party.current = createCelebration(canvas.current);
+    party.current = createCelebration(canvas.current, () => ({
+      top: screen.current.getBoundingClientRect().bottom,
+      bottom: buttons.current.getBoundingClientRect().top,
+    }));
     return () => { party.current.dispose(); party.current = null; };
   }, []);
   const firstSeq = useRef(ball.seq); // the ball that was already there when the page opened
@@ -52,7 +57,7 @@ export function ScoreHero({ match, connection }) {
       <Stadium />
       <div className="spotlight" />
       {shout && <p className="shout" key={ball.seq} aria-hidden="true">{shout}</p>}
-      <div className="screen">
+      <div className="screen" ref={screen}>
         <p className={`connection ${connection}`} role="status">
           {connection === 'live' ? 'Live' : connection === 'connecting' ? 'Connecting…' : 'Reconnecting…'}
         </p>
@@ -76,7 +81,7 @@ export function ScoreHero({ match, connection }) {
           ref={stage}
         />
       </div>
-      <Reactions onReact={(kind) => stage.current?.react(kind)} />
+      <Reactions ref={buttons} onReact={(kind) => { party.current?.react(kind); stage.current?.react(kind); }} />
       <canvas ref={canvas} className="party" aria-hidden="true" />
       <div className="strip">
         <div className="strip-bat">

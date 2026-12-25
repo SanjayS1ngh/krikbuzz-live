@@ -115,7 +115,6 @@ input::placeholder { color: #5b6b67; opacity: 1; }
 .screen, .strip, .reactions { z-index: 2; }
 .spotlight { position: absolute; z-index: -1; inset: 0; opacity: 0; transition: opacity .4s; pointer-events: none; background: radial-gradient(circle 300px at var(--x, 50%) var(--y, 50%), rgb(255 246 214 / .38), transparent); }
 @media (hover: hover) { .scene:hover .spotlight { opacity: 1; } }
-.party.whole { position: fixed; z-index: 30; width: 100vw; height: 100vh; }
 .still { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; font-size: min(50vw, 18rem); line-height: 1; pointer-events: none; }
 .reactions { position: relative; display: flex; justify-content: center; gap: .4rem; padding: .6rem .5rem 0; background: var(--night); }
 .reactions button {
