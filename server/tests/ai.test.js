@@ -151,6 +151,8 @@ describe('Commentary check', () => {
     ['Nikhil smashes a six!', { runsBat: 4 }, 'not a six'],
     ['Four more for Joshi!', { runsBat: 1 }, 'not a four'],
     ['Joshi is out!', {}, 'not a wicket'],
+    ['Raj delivers again, Joshi still zero.', {}, 'zero'],
+    ['Joshi powers a four, the fielders are left in the dust.', { runsBat: 4 }, 'fielders'],
     ['Joshi moves to 50.', { runsBat: 1 }, 'number 50'],
   ])('drops "%s"', (text, over, reason) => expect(check(text, over)).toBe(reason));
 

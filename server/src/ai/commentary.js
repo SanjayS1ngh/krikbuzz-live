@@ -23,7 +23,7 @@ Write one sentence for every ball, at most 100 characters, and return it with th
 "event" says exactly what happened and who did it. Keep the roles: the batter hits and scores, the bowler bowls.
 Say what the event means or how it feels. The score is already on screen, so mention it only for a wicket or when the innings ended.
 You don't know the kind of shot, the speed or type of delivery, where the ball went, any fielder or the crowd, so never mention them.
-Every number you write must be in that ball's facts. Vary the wording. No emoji, hashtags or quotation marks.
+Every number you write must be in that ball's facts. You don't know a player's total either. Use natural English (takes two, not twos) and vary the wording. No emoji, hashtags or quotation marks.
 Good: "Shah goes big! Six runs in one blow." "Khan keeps Shah quiet, nothing from that one." "Gone! Khan gets his man and Shah has to walk."
 Bad: "Khan hits a six" (Khan is the bowler). "Shah scoops it to fine leg" (invented).`;
 

@@ -10,7 +10,7 @@ const BOWLING = 'bowls?|delivers?|concedes?|sends? down';
 // Things the ball data says nothing about.
 const NOT_IN_DATA = new RegExp(`\\b(?:${[
   'scoop', 'pull', 'hook', 'sweep', 'cut', 'flick', 'drive', 'glance', 'loft', 'edge', 'yorker', 'bouncer', 'googly', 'doosra',
-].map((w) => `${w}(?:s|ed|d|ped|ting|ing|ping)?`).join('|')}|drove|swept|quick|fast|slow(?:er)?|spin(?:s|ning)?|swing(?:s|ing)?|full toss|short ball|length|covers?|mid-?(?:on|off|wicket)|point|third man|fine leg|square leg|long-?(?:on|off)|slips?|keeper|crowd|fans?|stadium|stands?|career|record)\\b`, 'i');
+].map((w) => `${w}(?:s|ed|d|ped|ting|ing|ping)?`).join('|')}|drove|swept|quick|fast|slow(?:er)?|spin(?:s|ning)?|swing(?:s|ing)?|full toss|short ball|length|covers?|mid-?(?:on|off|wicket)|point|third man|fine leg|square leg|long-?(?:on|off)|slips?|keeper|fielders?|zero|duck|crowd|fans?|stadium|stands?|career|record)\\b`, 'i');
 
 // Returns what is wrong with the line, or null.
 export function wrongClaim(text, ball, facts) {

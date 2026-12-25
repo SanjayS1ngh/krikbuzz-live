@@ -5,13 +5,13 @@ leaderboard, fan chat and "Ask the match", driven by an always-live simulated ma
 
 **Live:** https://server-production-057d89c0.up.railway.app ([health check](https://server-production-057d89c0.up.railway.app/api/health))
 
-> Work in progress. This README grows as each feature lands.
+How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## Stack
 
 - **Server:** Node 22 + Express, `ws` for WebSockets
 - **Database:** Postgres
-- **Pub/sub and rate limits:** Redis
+- **Rate limits and leader election:** Postgres locks (Redis pub/sub is the next step, see ARCHITECTURE.md)
 - **AI:** Groq (commentary, Ask the match, chat moderation)
 - **Web client:** React + Vite (mobile-first)
 - **Hosting:** Railway
