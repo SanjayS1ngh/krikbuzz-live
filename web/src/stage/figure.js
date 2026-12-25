@@ -275,8 +275,11 @@ function makeHead(parent, mat, look, batter) {
     brows.push(brow);
   }
 
-  if (batter) makeHelmet(h, mat, R);
-  else makeCap(h, mat, R);
+  const wears = batter ? 'helmet' : look.gear;
+  if (wears === 'helmet') makeHelmet(h, mat, R);
+  else if (wears === 'cap') makeCap(h, mat, R);
+  else makeHair(h, mat, R, wears);
+  if (look.glasses && !batter) makeGlasses(h, look.glasses === 'sun');
   return { whites, pupils, brows, eyes: { yaw: 0, pitch: 0 } };
 }
 
@@ -291,6 +294,47 @@ function makeHelmet(h, mat, R) {
     const bar = add(h, new THREE.TorusGeometry(r, 0.015, 8, 40, Math.PI), mat.metal, 0, y, 0.02);
     bar.rotation.x = Math.PI / 2;
   }
+}
+
+// No cap: 'quiff', 'curly', 'bun', or short hair with a 'band'.
+function makeHair(h, mat, R, style) {
+  const top = add(h, new THREE.SphereGeometry(R + 0.03, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.42), mat.hair, 0, 0.05, -0.03);
+  top.rotation.x = -0.42;
+  if (style === 'curly') {
+    for (let i = 0; i < 46; i++) { // curls spiral down from the crown
+      const turn = i * 2.4;
+      const y = 1 - (i / 46) * 0.92;
+      const out = Math.sqrt(1 - y * y);
+      const z = Math.sin(turn) * out;
+      if (z > 0.62 && y < 0.62) continue; // keep the face clear
+      add(h, new THREE.SphereGeometry(0.115, 14, 10), mat.hair, Math.cos(turn) * out * 0.5, 0.1 + y * 0.47, z * 0.46 - 0.05);
+    }
+  } else if (style === 'quiff') {
+    for (const [x, y, z, r] of [[-0.2, 0.45, 0.27, 0.13], [-0.06, 0.51, 0.31, 0.16], [0.1, 0.52, 0.29, 0.16], [0.24, 0.45, 0.23, 0.12], [0, 0.5, 0.12, 0.2]]) {
+      add(h, new THREE.SphereGeometry(r, 20, 14), mat.hair, x, y, z).scale.set(1.1, 0.85, 1.2);
+    }
+  } else if (style === 'bun') {
+    add(h, new THREE.SphereGeometry(0.17, 24, 16), mat.hair, 0, 0.6, -0.18);
+  } else if (style === 'band') {
+    const band = add(h, new THREE.TorusGeometry(R + 0.012, 0.045, 10, 48), mat.trim, 0, 0.245, 0);
+    band.rotation.x = Math.PI / 2 - 0.12;
+    band.scale.set(0.9, 0.88, 1.5);
+  }
+}
+
+function makeGlasses(h, dark) {
+  const lens = new THREE.MeshPhysicalMaterial({
+    color: dark ? '#1a1f2b' : '#ffffff', roughness: 0.08, clearcoat: 1, transparent: !dark, opacity: dark ? 1 : 0.12,
+  });
+  const frame = new THREE.MeshStandardMaterial({ color: dark ? '#101216' : '#2a2320', roughness: 0.35 });
+  for (const s of [-1, 1]) {
+    const glass = add(h, new THREE.SphereGeometry(0.125, 24, 16), lens, s * 0.158, 0.05, 0.45);
+    glass.scale.set(1.08, 0.92, 0.3);
+    const ring = add(h, new THREE.TorusGeometry(0.128, 0.016, 10, 36), frame, s * 0.158, 0.05, 0.475);
+    ring.scale.set(1.08, 0.92, 1);
+    glass.rotation.y = ring.rotation.y = s * 0.25;
+  }
+  add(h, new THREE.CapsuleGeometry(0.014, 0.05, 4, 8), frame, 0, 0.07, 0.5).rotation.z = Math.PI / 2;
 }
 
 function makeCap(h, mat, R) {

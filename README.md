@@ -45,6 +45,11 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
   (with a random part) after each failure so fans don't all return at the same instant.
 - `web/src/matchState.js` works out every figure from the balls with the **same rules engine as the server**
   (`server/src/cricket/engine.js`), so the scorecard needs no extra requests and can't disagree.
+- **One page per job:** Live, Scorecard, Balls, Predict, Chat and Ask, from a menu on the left (along the bottom on a phone).
+  The page is in the address (`#scorecard`), so Back and sharing a link work.
+- **Player portraits** (`web/src/players/`) are drawn from the app's own 3D figures by `web/tools/portraits.mjs`, so the
+  pictures match the players on the pitch. The facts beside them (`web/src/players.js`) are counted from the balls;
+  the "Off the field" lines are made up for fun, and the app says so.
 - `web/src/stage/` draws the batter on strike and the bowler as 3D figures (three.js, built from simple shapes,
   no downloaded models). They follow the cursor, can be picked up, and act out each live ball. The figures are
   original characters. The 3D file loads after the score, pauses off screen, lowers its resolution on slow
@@ -52,7 +57,7 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 - **Installable and works offline:** the build writes a service worker (`web/src/sw.js`) that saves the app's files, and
   `savedMatch.js` keeps the last match on the phone. Opened without internet, the scorecard shows with the time it is from,
   and the live score takes over once the connection is back. The API is never served from the saved files.
-- Accessibility: keyboard tabs, focus kept inside the login dialog, 44 px buttons, reduced motion,
+- Accessibility: keyboard access everywhere, focus kept inside the login dialog, 44 px buttons, reduced motion,
   and screen readers hear wickets, boundaries and results rather than every ball.
 
 ## API contract

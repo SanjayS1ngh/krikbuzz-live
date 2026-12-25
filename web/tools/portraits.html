@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- Draws the player portraits from the app's own 3D figures. See portraits.mjs. -->
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import '@fontsource/barlow-condensed/latin-700.css';
+import { createFigure } from '../src/stage/figure.js';
+import { KITS, lookFor } from '../src/stage/look.js';
+import { TEAMS } from '../../server/src/cricket/teams.js';
+
+await document.fonts.load("700 100px 'Barlow Condensed'");
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+scene.add(new THREE.HemisphereLight('#ffffff', '#8a7468', 1.1));
+const key = new THREE.DirectionalLight('#fff3df', 2.6);
+key.position.set(-2.5, 6, 6);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.normalBias = 0.03;
+Object.assign(key.shadow.camera, { left: -3, right: 3, top: 4, bottom: -1 });
+scene.add(key);
+for (const x of [-6, 6]) {
+  const rim = new THREE.DirectionalLight('#ffffff', 1.9);
+  rim.position.set(x, 4, -5);
+  scene.add(rim);
+}
+
+// kind: 'face' (beside a name), 'cheer' (the big portrait), 'bat' or 'bowl' (head to toe)
+const KIND = {
+  face: { role: 'bowler', pose: 'rest', turn: -0.18, look: 0.2 },
+  cheer: { role: 'bowler', pose: 'celebrate', turn: 0.12, look: -0.28 },
+  bat: { role: 'batter', pose: 'rest', turn: 0.3, look: 0.5 },
+  bowl: { role: 'bowler', pose: 'celebrate', turn: -0.3, look: -0.3 },
+};
+window.portrait = (name, team, kind) => {
+  const { role, pose, turn, look } = KIND[kind];
+  const whole = kind === 'bat' || kind === 'bowl';
+  const figure = createFigure({ look: lookFor(name), kit: KITS[team], role });
+  figure.pose(pose, 60);
+  figure.look(look, kind === 'cheer' ? -0.1 : 0);
+  figure.perk = kind === 'cheer' ? 1 : 0;
+  for (let i = 0; i < 34; i++) figure.update(0.016); // settle into the pose, but not long enough to blink
+  figure.root.rotation.y = turn;
+  scene.add(figure.root);
+  const [w, h] = whole ? [440, 568] : kind === 'cheer' ? [360, 360] : [160, 160];
+  renderer.setSize(w, h, false);
+  const camera = new THREE.PerspectiveCamera(whole ? 24 : 20, w / h, 0.1, 50);
+  camera.position.set(0, whole ? 1.9 : 2.15, whole ? 8.3 : 5.2);
+  camera.lookAt(0, whole ? 1.62 : 1.93, 0);
+  renderer.render(scene, camera);
+  const url = renderer.domElement.toDataURL('image/webp', 0.86);
+  scene.remove(figure.root);
+  figure.dispose();
+  return url;
+};
+window.teams = Object.values(TEAMS).map((t) => ({ code: t.code, players: t.players }));
+</script>

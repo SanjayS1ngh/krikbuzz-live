@@ -21,8 +21,8 @@ export function Ask({ draft, type, ask, asking, answers, error, loggedIn }) {
       </div>
       <p className="ask-status form-error" role="status">{error}</p>
       <div className="answers" aria-live="polite">
-        {asking && <article><h3>{asking}</h3><p>Looking at the scorecard…</p></article>}
-        {answers.map((a) => <article key={a.id}><h3>{a.question}</h3><p dir="auto">{a.answer}</p></article>)}
+        {asking && <article><h2>{asking}</h2><p>Looking at the scorecard…</p></article>}
+        {answers.map((a) => <article key={a.id}><h2>{a.question}</h2><p dir="auto">{a.answer}</p></article>)}
       </div>
       {answers.length > 0 && <p className="ask-note"><small>Written by AI from the live score. It can make mistakes.</small></p>}
     </div>

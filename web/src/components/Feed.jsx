@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ballNumber, ballOutcome, plural } from '../format.js';
 import { groupOvers } from '../matchState.js';
+import { picture } from '../players.js';
 import { BallChip } from './BallChip.jsx';
 
 const PAGE = 6; // overs shown at first, and added by each "Show earlier overs"
@@ -13,7 +14,7 @@ export function Feed({ balls, commentary }) {
       {overs.slice(0, shown).map((over) => (
         <article key={over.key} className="over">
           <header>
-            <h3>Over {over.over}</h3>
+            <h2>Over {over.over}</h2>
             <p>{plural(over.runs, 'run')}{over.wickets > 0 && `, ${plural(over.wickets, 'wicket')}`}</p>
             <p className="over-score">{over.battingTeam} {over.score.runs}/{over.score.wickets}</p>
           </header>
@@ -21,6 +22,7 @@ export function Feed({ balls, commentary }) {
             {over.balls.map((ball) => (
               <li key={ball.seq} className="ball">
                 <span className="ball-number">{ballNumber(ball)}</span>
+                <img src={picture(ball.wicket ? ball.bowler : ball.batter)} alt="" width="56" height="56" loading="lazy" />
                 <BallChip ball={ball} decorative />
                 <p>
                   <strong>{ballOutcome(ball)}</strong><span>{ball.bowler} to {ball.batter}</span>

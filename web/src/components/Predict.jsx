@@ -12,7 +12,7 @@ export function Predict({ match, open, pick, sending, error, current, playing, l
   return (
     <section className="predict" aria-labelledby="predict-title">
       <div className="predict-ask">
-        <h2 id="predict-title">{newInnings ? 'Runs in the first over of the next innings?' : `How many runs in over ${open.over}?`}</h2>
+        <h1 id="predict-title">{newInnings ? 'Runs in the first over of the next innings?' : `How many runs in over ${open.over}?`}</h1>
         <p>{left > 0 ? `${plural(left, 'ball')} left to choose` : 'Closes on the next ball'}</p>
       </div>
 

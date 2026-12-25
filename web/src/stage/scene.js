@@ -126,7 +126,7 @@ export function createStage(canvas, { calm = false, onGrab } = {}) {
     const wide = w >= 900;
     // How many units tall the view is, and how far up the floor sits.
     const height = wide ? 4.5 : 3.5;
-    const floorAt = wide ? 0.27 : 0.12;
+    const floorAt = wide ? 0.2 : 0.12; // wide: clear of the strip along the bottom
     const middle = height * (0.5 - floorAt);
     const distance = height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     camera.aspect = w / h;
@@ -134,7 +134,7 @@ export function createStage(canvas, { calm = false, onGrab } = {}) {
     camera.lookAt(0, middle, 0);
     camera.updateProjectionMatrix();
     view = { height, halfW: (height * w) / h / 2, lift: height * (1 - floorAt) - 2.55 };
-    const home = ((Math.min(w, 1280) * (wide ? 0.335 : 0.25)) / h) * height;
+    const home = ((Math.min(w, 1280) * (wide ? 0.34 : 0.25)) / h) * height;
     for (const a of Object.values(actors)) {
       a.home = a.side * home;
       if (!held && !a.hop) a.x = a.home;

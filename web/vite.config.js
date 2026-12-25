@@ -13,7 +13,7 @@ function serviceWorker() {
     name: 'krikbuzz-service-worker',
     apply: 'build',
     generateBundle(_, bundle) {
-      const needed = Object.keys(bundle).filter((f) => /\.(js|css|woff2)$/.test(f) && !f.includes('scene-'));
+      const needed = Object.keys(bundle).filter((f) => /(\.(js|css|woff2)|-face-[\w-]+\.webp)$/.test(f) && !f.includes('scene-'));
       const files = ['/', '/favicon.svg', '/manifest.webmanifest', '/icon-192.png', ...needed.map((f) => `/${f}`)];
       const code = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8');
       const version = createHash('sha256').update(files.join() + code).digest('hex').slice(0, 10);

@@ -4,7 +4,10 @@ import { announcement } from './format.js';
 import { useAsk } from './useAsk.js';
 import { useChat } from './useChat.js';
 import { usePredictions } from './usePredictions.js';
-import { Header } from './components/Header.jsx';
+import { useRoute } from './useRoute.js';
+import { picture } from './players.js';
+import { Lineup } from './components/Lineup.jsx';
+import { Nav } from './components/Nav.jsx';
 import { ScoreHero } from './components/ScoreHero.jsx';
 import { Predict } from './components/Predict.jsx';
 import { Ask } from './components/Ask.jsx';
@@ -12,63 +15,86 @@ import { Chat } from './components/Chat.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import { Feed } from './components/Feed.jsx';
 import { Scorecard } from './components/Scorecard.jsx';
-import { Tabs } from './components/Tabs.jsx';
 import { EmptyState, ErrorState, LoadingState, OfflineNote } from './components/States.jsx';
 
 const MATCH_ID = 'demo';
 
 export function App() {
-  const { status, connection, savedAt, match, leaderboard, chat, receiveChat, commentary, failed, retryExtras, error, retry } = useMatchFeed(MATCH_ID);
+  const feed = useMatchFeed(MATCH_ID);
+  const { status, savedAt, match, error, retry } = feed;
+  const { page, main } = useRoute();
+  const playing = status === 'ready' && match.balls.length > 0;
   return (
-    <>
-      <Header />
-      <main>
+    <div className="app">
+      <Nav page={page} ball={playing ? match.balls.at(-1) : null} />
+      <main ref={main} tabIndex={-1}>
         {savedAt && <OfflineNote savedAt={savedAt} />}
         {status === 'loading' && <LoadingState />}
         {status === 'error' && <ErrorState message={error} onRetry={retry} />}
-        {status === 'ready' && match.balls.length === 0 && <EmptyState />}
-        {status === 'ready' && match.balls.length > 0 && <MatchScreen match={match} connection={connection} leaderboard={leaderboard} messages={chat} receiveChat={receiveChat} commentary={commentary} failed={failed} retryExtras={retryExtras} />}
+        {status === 'ready' && !playing && <EmptyState />}
+        {playing && <Match page={page} {...feed} />}
       </main>
+    </div>
+  );
+}
+
+function Match({ page, match, connection, leaderboard, chat, receiveChat, commentary, failed, retryExtras }) {
+  // These live here, above the pages, so what you typed or asked is still there when you come back.
+  const asking = useAsk(MATCH_ID);
+  const chatting = useChat(MATCH_ID, receiveChat);
+  const predictions = usePredictions(MATCH_ID, match, leaderboard);
+  // The live page stays in place once opened, hidden, so the 3D players don't load again.
+  const [seenLive, setSeenLive] = useState(page === 'live');
+  if (page === 'live' && !seenLive) setSeenLive(true);
+
+  return (
+    <>
+      <Announcer ball={match.balls.at(-1)} oversPerInnings={match.oversPerInnings} />
+      {seenLive && <div hidden={page !== 'live'}><ScoreHero match={match} connection={connection} /></div>}
+      {page === 'scorecard' && <Scorecard match={match} />}
+      {page === 'balls' && <div className="page narrow"><h1>Ball by ball</h1><Feed balls={match.balls} commentary={commentary} /></div>}
+      {page === 'predict' && (
+        <WithLineup>
+          <Predict match={match} {...predictions} />
+          <section className="panel" aria-labelledby="board-title">
+            <h2 id="board-title">Top predictors</h2>
+            <Leaderboard rows={leaderboard} failed={failed.leaderboard} retry={retryExtras} me={predictions.me} />
+          </section>
+        </WithLineup>
+      )}
+      {page === 'chat' && (
+        <WithLineup>
+          <div><h1>Fan chat</h1><Chat messages={chat} failed={failed.chat} retry={retryExtras} {...chatting} /></div>
+          <Crease match={match} />
+        </WithLineup>
+      )}
+      {page === 'ask' && (
+        <WithLineup>
+          <div><h1>Ask the match</h1><Ask {...asking} /></div>
+          <Crease match={match} />
+        </WithLineup>
+      )}
     </>
   );
 }
 
-function MatchScreen({ match, connection, leaderboard, messages, receiveChat, commentary, failed, retryExtras }) {
-  const asking = useAsk(MATCH_ID);
-  const chatting = useChat(MATCH_ID, receiveChat);
-  const predictions = usePredictions(MATCH_ID, match, leaderboard);
-  const wide = useMediaQuery('(min-width: 900px)');
-  const feed = <Feed balls={match.balls} commentary={commentary} />;
-  const card = <Scorecard match={match} />;
-  const board = <Leaderboard rows={leaderboard} failed={failed.leaderboard} retry={retryExtras} me={predictions.me} />;
-  const chat = <Chat messages={messages} failed={failed.chat} retry={retryExtras} {...chatting} />;
-  const ask = <Ask {...asking} />;
+function WithLineup({ children }) {
+  return <div className="with-lineup"><div className="page two">{children}</div><Lineup /></div>;
+}
+
+// Who is batting and bowling now, beside the chat and the questions.
+function Crease({ match }) {
+  const inn = match.innings[match.balls.at(-1).innings];
+  const bowler = inn.bowler ?? inn.lastOverBowler;
+  const batters = [inn.striker, inn.nonStriker].filter((n) => n && !inn.batters[n].out);
   return (
-    <div className="match">
-      <ScoreHero match={match} connection={connection} />
-      <Predict match={match} {...predictions} />
-      <Announcer ball={match.balls.at(-1)} oversPerInnings={match.oversPerInnings} />
-      {wide ? (
-        // Room for both side by side; on a phone they are tabs.
-        <div className="columns">
-          <section aria-labelledby="feed-title"><h2 id="feed-title">Ball by ball</h2>{feed}</section>
-          <div>
-            <section aria-labelledby="ask-title"><h2 id="ask-title">Ask the match</h2>{ask}</section>
-            <section aria-labelledby="chat-title"><h2 id="chat-title">Fan chat</h2>{chat}</section>
-            <section aria-labelledby="board-title"><h2 id="board-title">Top predictors</h2>{board}</section>
-            <section aria-labelledby="card-title"><h2 id="card-title">Scorecard</h2>{card}</section>
-          </div>
-        </div>
-      ) : (
-        <Tabs label="Match views" tabs={[
-          { id: 'feed', label: 'Balls', content: feed },
-          { id: 'ask', label: 'Ask', content: ask },
-          { id: 'chat', label: 'Chat', content: chat },
-          { id: 'card', label: 'Scorecard', content: card },
-          { id: 'board', label: 'Predictors', content: board },
-        ]} />
-      )}
-    </div>
+    <section className="panel crease" aria-labelledby="crease-title">
+      <h2 id="crease-title">Out in the middle</h2>
+      <ul>
+        {batters.map((n) => <li key={n}><img src={picture(n)} alt="" width="72" height="72" /><p>{n}<small>{inn.batters[n].runs} off {inn.batters[n].balls}</small></p></li>)}
+        {bowler && <li><img src={picture(bowler)} alt="" width="72" height="72" /><p>{bowler}<small>{inn.bowlers[bowler].wickets}/{inn.bowlers[bowler].runs}, bowling</small></p></li>}
+      </ul>
+    </section>
   );
 }
 
@@ -80,15 +106,4 @@ function Announcer({ ball, oversPerInnings }) {
     if (next) setText(next);
   }, [ball, oversPerInnings]);
   return <p className="sr-only" aria-live="polite">{text}</p>;
-}
-
-function useMediaQuery(query) {
-  const [matches, setMatches] = useState(() => matchMedia(query).matches);
-  useEffect(() => {
-    const media = matchMedia(query);
-    const update = () => setMatches(media.matches);
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, [query]);
-  return matches;
 }
