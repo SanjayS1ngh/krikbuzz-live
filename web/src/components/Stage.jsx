@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 // Puts the 3D players on the scoreboard. The 3D code is a separate file that
 // loads after the score is already showing, so it never slows the score down.
 // If the phone can't do 3D, the scoreboard simply appears without players.
-export default function Stage({ ball, batter, bowler }) {
+export default function Stage({ ball, batter, bowler, onCheer, ref }) {
   const canvas = useRef(null);
   const stage = useRef(null);
   const latest = useRef(null);
   const [state, setState] = useState('loading'); // loading | ready | off
   const [touched, setTouched] = useState(false);
-  latest.current = { batter, bowler };
+  latest.current = { batter, bowler, onCheer };
+  useImperativeHandle(ref, () => ({ cheer: () => stage.current?.cheer() }), []);
 
   useEffect(() => {
     let stopped = false;
@@ -18,6 +19,7 @@ export default function Stage({ ball, batter, bowler }) {
       stage.current = createStage(canvas.current, {
         calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
         onGrab: () => setTouched(true),
+        onCheer: (x, y) => { setTouched(true); latest.current.onCheer(x, y); },
       });
       stage.current.setPlayers(latest.current);
       setState('ready');
@@ -41,7 +43,7 @@ export default function Stage({ ball, batter, bowler }) {
   return (
     <div className="stage" data-state={state}>
       <canvas ref={canvas} role="img" aria-label={`${batter.name} batting and ${bowler.name} bowling`} />
-      {state === 'ready' && !touched && <p className="stage-hint" aria-hidden="true">Pick up a player</p>}
+      {state === 'ready' && !touched && <p className="stage-hint" aria-hidden="true">Pick up a player, or tap the ground to cheer</p>}
     </div>
   );
 }

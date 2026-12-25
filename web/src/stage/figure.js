@@ -88,9 +88,9 @@ export function createFigure({ look, kit, role }) {
       const e = face.eyes;
       e.yaw = damp(e.yaw, gaze.yaw, 22, dt);
       e.pitch = damp(e.pitch, gaze.pitch, 22, dt);
-      head.rotation.y = damp(head.rotation.y, clamp(gaze.yaw * 0.72, -0.95, 0.95) - pose.twist * 0.6, 9, dt);
-      head.rotation.x = damp(head.rotation.x, clamp(gaze.pitch * 0.6, -0.45, 0.45) + pose.nod, 9, dt);
-      upper.rotation.y = damp(upper.rotation.y, gaze.yaw * 0.16 + pose.twist, 7, dt);
+      head.rotation.y = damp(head.rotation.y, clamp(gaze.yaw * 0.8, -1.05, 1.05) - pose.twist * 0.6, 9, dt);
+      head.rotation.x = damp(head.rotation.x, clamp(gaze.pitch * 0.75, -0.55, 0.55) + pose.nod, 9, dt);
+      upper.rotation.y = damp(upper.rotation.y, gaze.yaw * 0.24 + pose.twist, 7, dt);
       upper.rotation.x = pose.lean;
       upper.position.y = 0.78 + breath * 0.008;
 

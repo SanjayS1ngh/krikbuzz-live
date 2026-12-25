@@ -1,5 +1,7 @@
+import { useCallback, useEffect, useRef } from 'react';
 import { ballOutcome, chaseText, teamName } from '../format.js';
 import { groupOvers } from '../matchState.js';
+import { createCelebration } from '../stage/celebrate.js';
 import { shoutFor } from '../stage/look.js';
 import { oversString } from '../../../server/src/cricket/engine.js';
 import { BallChip } from './BallChip.jsx';
@@ -21,9 +23,33 @@ export function ScoreHero({ match, connection }) {
   const bowler = innings.bowler ?? innings.lastOverBowler;
   const figures = innings.bowlers[bowler];
 
+  // Paper for a four, fireworks for a six, sad faces for a wicket.
+  const canvas = useRef(null);
+  const party = useRef(null);
+  const stage = useRef(null);
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    party.current = createCelebration(canvas.current);
+    return () => { party.current.dispose(); party.current = null; };
+  }, []);
+  const firstSeq = useRef(ball.seq); // the ball that was already there when the page opened
+  useEffect(() => {
+    if (shout && ball.seq !== firstSeq.current) party.current?.play(shout, ball.battingTeam);
+  }, [ball.seq]); // eslint-disable-line react-hooks/exhaustive-deps
+  const throwPaper = useCallback((x, y) => party.current?.cheer(x, y), []);
+
+  // The floodlights follow the cursor.
+  function onPointerMove(e) {
+    if (e.pointerType !== 'mouse') return;
+    const box = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--x', `${e.clientX - box.left}px`);
+    e.currentTarget.style.setProperty('--y', `${e.clientY - box.top}px`);
+  }
+
   return (
-    <section className="scene" data-team={ball.battingTeam} aria-label="Scoreboard">
+    <section className="scene" onPointerMove={onPointerMove} data-team={ball.battingTeam} aria-label="Scoreboard">
       <Stadium />
+      <div className="spotlight" />
       {shout && <p className="shout" key={ball.seq} aria-hidden="true">{shout}</p>}
       <div className="screen">
         <p className={`connection ${connection}`} role="status">
@@ -40,11 +66,17 @@ export function ScoreHero({ match, connection }) {
           <div><dt>Run rate</dt><dd>{ball.score.runRate.toFixed(2)}</dd></div>
         </dl>
       </div>
-      <Stage
-        ball={ball}
-        batter={{ name: striker, team: ball.battingTeam }}
-        bowler={{ name: bowler, team: ball.bowlingTeam }}
-      />
+      <div className="pitch">
+        <Stage
+          ball={ball}
+          batter={{ name: striker, team: ball.battingTeam }}
+          bowler={{ name: bowler, team: ball.bowlingTeam }}
+          onCheer={throwPaper}
+          ref={stage}
+        />
+        <button className="button primary cheer" onClick={() => { throwPaper(); stage.current?.cheer(); }}>Cheer!</button>
+      </div>
+      <canvas ref={canvas} className="party" aria-hidden="true" />
       <div className="strip">
         <div className="strip-bat">
           <Batter name={striker} note="on strike" value={innings.batters[striker]} />

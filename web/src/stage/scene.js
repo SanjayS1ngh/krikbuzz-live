@@ -16,7 +16,7 @@ const END = 2;
 const IDLE_MS = 5000; // cursor still for this long: watch the ball instead
 const GRAVITY = 16;
 
-export function createStage(canvas, { calm = false, onGrab } = {}) {
+export function createStage(canvas, { calm = false, onGrab, onCheer } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -106,6 +106,17 @@ export function createStage(canvas, { calm = false, onGrab } = {}) {
     delete canvas.dataset.held;
     setHovered(null);
   }
+  // Clicking the ground instead of a player is a cheer: everyone jumps.
+  function onClick(e) {
+    track(e);
+    if (actorUnderPointer()) return;
+    cheer();
+    onCheer?.(e.clientX, e.clientY);
+  }
+  function cheer() {
+    if (calm) return;
+    for (const a of Object.values(actors)) if (a !== held && a.figure) jump(a, 3);
+  }
   // On a phone: dragging a player must not also scroll the page.
   function onTouchStart(e) {
     track(e.touches[0]);
@@ -113,6 +124,7 @@ export function createStage(canvas, { calm = false, onGrab } = {}) {
   }
   window.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerdown', onDown);
+  canvas.addEventListener('click', onClick);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onUp);
   canvas.addEventListener('touchstart', onTouchStart, { passive: false });
@@ -262,7 +274,7 @@ export function createStage(canvas, { calm = false, onGrab } = {}) {
     if (watching) {
       x = pointer.x * view.halfW;
       y = view.height * 0.5 * pointer.y + camera.position.y - 0.9;
-      ahead = 1.9;
+      ahead = 1.3; // close in front of them, so they turn clearly towards it
     }
     a.figure.look(Math.atan2(x - eyes.x, ahead) - a.facing, Math.atan2(eyes.y + 2.1 - y, ahead + Math.abs(x - eyes.x) * 0.5));
   }
@@ -394,6 +406,7 @@ export function createStage(canvas, { calm = false, onGrab } = {}) {
       action = { kind: actionFor(liveBall), t: 0, from: null };
       ball.visible = true;
     },
+    cheer,
     dispose() {
       cancelAnimationFrame(frame);
       frame = -1; // stops run() from starting again
@@ -401,6 +414,7 @@ export function createStage(canvas, { calm = false, onGrab } = {}) {
       screenWatcher.disconnect();
       window.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('click', onClick);
       canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onUp);
       canvas.removeEventListener('touchstart', onTouchStart);
