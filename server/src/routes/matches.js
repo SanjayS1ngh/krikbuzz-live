@@ -10,6 +10,7 @@ import { TEAMS } from '../cricket/teams.js';
 import { simulators } from '../sim/simulator.js';
 import { config } from '../config.js';
 import { loadMatch } from './loadMatch.js';
+import { wholeNumber } from './wholeNumber.js';
 
 export const matchesRouter = Router();
 
@@ -54,12 +55,11 @@ matchesRouter.get('/:id', loadMatch, async (req, res) => {
 // Every ball with seq greater than `since`, in order. A reconnecting fan sends
 // the last seq it saw and gets exactly what it missed.
 matchesRouter.get('/:id/balls', loadMatch, async (req, res) => {
-  const since = req.query.since === undefined ? 0 : Number(req.query.since);
-  if (!Number.isInteger(since) || since < 0) {
-    return res.status(400).json({ error: 'since must be a whole number >= 0' });
-  }
-  const limit = Math.min(Number(req.query.limit) || 1000, 5000);
-  const { rows, hasMore } = await ballsSince(req.match.id, since, limit);
+  const since = wholeNumber(req.query.since, { min: 0, fallback: 0 });
+  if (since === null) return res.status(400).json({ error: 'since must be a whole number, 0 or more' });
+  const limit = wholeNumber(req.query.limit, { min: 1, fallback: 1000 });
+  if (limit === null) return res.status(400).json({ error: 'limit must be a whole number, 1 or more' });
+  const { rows, hasMore } = await ballsSince(req.match.id, since, Math.min(limit, 5000));
   res.json({ balls: rows.map(publicBall), hasMore });
 });
 

@@ -60,6 +60,21 @@ describe('Simulator', () => {
     expect(next.seq).toBe(16);
   });
 
+  it('recovers after a failed save, when the database is ahead of it', async () => {
+    const sim = newSim();
+    const other = newSim({ rng: seededRng(8) });
+    await sim.init();
+    await bowl(sim, 3);
+    await other.init();
+    await bowl(other, 1, { wicket: 'bowled' }); // ball 4 is stored, but sim doesn't know it
+
+    await expect(sim.step(dot)).rejects.toThrow(); // seq 4 is taken
+    const [next] = await bowl(sim, 1, dot);
+    expect(next.seq).toBe(5);
+    expect(next.score.wickets).toBe(other.state.wickets); // and it carries on from the real score
+    expect(next.batter).toBe(other.state.striker);
+  });
+
   it('starts the chase after the first innings with target = runs + 1', async () => {
     const sim = newSim({ oversPerInnings: 1 });
     await sim.init();

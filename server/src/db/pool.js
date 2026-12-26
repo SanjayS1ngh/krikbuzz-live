@@ -15,6 +15,10 @@ export function getPool() {
       max: 10, // at most 10 connections open at once
       keepAlive: true, // the simulator's lock connection stays open for hours
     });
+    // Without these listeners, a dropped connection would stop the whole server.
+    // The pool replaces it; a query that was running fails as usual.
+    pool.on('error', (err) => console.error('Idle DB connection lost:', err.message));
+    pool.on('connect', (client) => client.on('error', (err) => console.error('DB connection lost:', err.message)));
   }
   return pool;
 }

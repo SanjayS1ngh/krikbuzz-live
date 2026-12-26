@@ -34,6 +34,6 @@ export function breaksRules(text) {
   if (LINK.test(text)) return 'link';
   if (PHONE.test(text)) return 'personal-info';
   const plain = text.toLowerCase().replace(/[\u200C\u200D]/g, '');
-  const swapped = plain.replace(/[01345$@!]/g, (c) => SWAPS[c]); // "sh1t" -> "shit"
+  const swapped = plain.replace(/!+(?![a-z0-9])/g, '').replace(/[01345$@!]/g, (c) => SWAPS[c]); // "sh1t" -> "shit"
   return ABUSE.test(plain) || ABUSE.test(swapped) ? 'abuse' : null;
 }

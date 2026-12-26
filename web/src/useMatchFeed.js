@@ -41,6 +41,7 @@ export function useMatchFeed(matchId) {
     let openedAt = 0; // when we last tried to connect
     let retries = 0;
     let retryTimer = null;
+    let run = 0; // counts start() calls: only the newest may continue after waiting
 
     async function load() {
       const { match: info } = await api(`/matches/${matchId}`);
@@ -74,12 +75,13 @@ export function useMatchFeed(matchId) {
     };
 
     async function start() {
+      const mine = ++run;
       clearTimeout(retryTimer);
       closeSocket();
       try {
         if (!state || Date.now() - lastHeard > LONG_GAP_MS) {
           const loaded = await load();
-          if (stopped) return;
+          if (stopped || mine !== run) return; // a newer start took over: two would open two connections
           state = loaded;
           lastHeard = Date.now();
           setMatch(state);
@@ -89,7 +91,7 @@ export function useMatchFeed(matchId) {
         openSocket();
         loadExtras.current();
       } catch (err) {
-        if (stopped) return;
+        if (stopped || mine !== run) return;
         if (state) return retryLater(); // keep the last score on screen and keep trying
         const saved = readMatch();
         if (saved) {

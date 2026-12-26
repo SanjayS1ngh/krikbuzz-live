@@ -76,15 +76,24 @@ export function goodPhrase(text, kind) {
 
 export function createPhraseBank() {
   let bank = null; // kind -> lines
+  let loading = null;
   const recent = new Map(); // kind -> lines used lately, so they don't repeat too soon
   const tries = {};
   let nextAt = 0;
   let busy = false;
 
-  async function load() {
-    if (bank) return;
-    bank = Object.fromEntries(Object.keys(WANTED).map((kind) => [kind, []]));
-    for (const { kind, body } of await loadPhrases()) bank[kind]?.push(body);
+  // Loaded once. Everyone who asks while it loads waits for the same answer, and
+  // `bank` is only set when it is complete, so nobody sees it half empty.
+  function load() {
+    loading ??= loadPhrases().then((rows) => {
+      const lines = Object.fromEntries(Object.keys(WANTED).map((kind) => [kind, []]));
+      for (const { kind, body } of rows) lines[kind]?.push(body);
+      bank = lines;
+    }).catch((err) => {
+      loading = null; // try again next time
+      throw err;
+    });
+    return loading;
   }
 
   return {

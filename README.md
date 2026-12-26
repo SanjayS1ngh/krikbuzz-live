@@ -152,6 +152,9 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 - **Wides and no-balls are not legal balls**: overs and run rate count legal balls only.
 - The rules live in one pure function, `applyBall(state, delivery)` in `src/cricket/engine.js`,
   unit-tested in `tests/engine.test.js`. The scorecard is rebuilt with the same function.
+- **Don't change `OVERS_PER_INNINGS` while a game is stored half-way.** The game is rebuilt with the new number, and a lower
+  one makes that fail. Change it only on an empty database.
+- If saving a ball fails, the next one first reloads the match from the database, so it can't get stuck on a used `seq`.
 - After a restart the simulator replays the current innings from the database and carries on.
 - Only one server instance runs the simulator: it must hold a Postgres **advisory lock** (leader election).
   If that instance dies, the lock frees and another takes over.
@@ -163,6 +166,9 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 - `requireAuth` → 401 if the token is missing, invalid or expired. `requireRole('admin')` → 403 for fans.
 - **Signup always creates a fan.** The only admin is created by the server at startup from the
   `ADMIN_EMAIL` / `ADMIN_PASSWORD` environment variables. There is no API to become admin.
+- Names go through the chat's word rules, because every fan sees them. `server/scripts/check-names.js` lists older ones.
+- **Limits per 15 minutes** (`server/src/auth/limits.js`): 10 wrong passwords for one account from one address, 200 wrong
+  passwords or 200 signups from one address, then **429** with `Retry-After`. Many fans can share one address, so these are generous.
 - Unknown email and wrong password return the same 401 message, and take the same time.
 
 ## Tests

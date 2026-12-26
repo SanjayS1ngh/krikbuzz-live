@@ -16,6 +16,7 @@ export class Simulator {
     this.oversPerInnings = oversPerInnings;
     this.rng = rng;
     this.timer = null;
+    this.stale = false; // true after a failed save: the database may know more than we do
     this.queue = Promise.resolve(); // steps run one at a time, never overlapping
   }
 
@@ -68,6 +69,10 @@ export class Simulator {
   }
 
   async bowl(forced) {
+    if (this.stale) {
+      await this.init();
+      this.stale = false;
+    }
     if (this.state.complete) this.state = this.inningsAfter(this.lastRow);
 
     // A forced outcome replaces the random one completely (no mixing).
@@ -78,7 +83,16 @@ export class Simulator {
     const { state, ball } = applyBall(this.state, delivery);
 
     // Save first; only move on once the ball is safely stored.
-    const { row, settled } = await insertBall(this.matchId, this.seq + 1, ball);
+    // If saving fails we can't know whether the ball got in (the answer may have been
+    // lost on the way), so the next ball first reads where the match really stands.
+    let saved;
+    try {
+      saved = await insertBall(this.matchId, this.seq + 1, ball);
+    } catch (err) {
+      this.stale = true;
+      throw err;
+    }
+    const { row, settled } = saved;
     this.seq = row.seq;
     this.state = state;
     this.lastRow = row;

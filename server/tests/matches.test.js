@@ -98,6 +98,11 @@ describe('GET /api/matches/:id/balls?since=', () => {
   it('rejects a bad since with 400', async () => {
     expect((await request(app).get('/api/matches/demo/balls?since=abc')).status).toBe(400);
     expect((await request(app).get('/api/matches/demo/balls?since=-1')).status).toBe(400);
+    for (const bad of ['since=2147483648', 'since=1.5', 'limit=-5', 'limit=0', 'limit=1.5', 'limit=abc']) {
+      expect((await request(app).get(`/api/matches/demo/balls?${bad}`)).status, bad).toBe(400);
+    }
+    expect((await request(app).get('/api/matches/demo/commentary?since=99999999999')).status).toBe(400);
+    expect((await request(app).get('/api/matches/demo/balls?since=2147483647&limit=1')).status).toBe(200);
   });
 });
 

@@ -12,6 +12,10 @@ export const config = {
   oversPerInnings: Number(process.env.OVERS_PER_INNINGS) || 20,
   // Set SIMULATOR=off to run a server without the ball simulator.
   simulatorEnabled: process.env.SIMULATOR !== 'off',
+  // Tries allowed per 15 minutes (see auth/limits.js).
+  loginFails: Number(process.env.LOGIN_FAILS) || 10, // wrong passwords for one account, from one address
+  loginFailsPerAddress: Number(process.env.LOGIN_FAILS_PER_ADDRESS) || 200,
+  signupLimit: Number(process.env.SIGNUP_LIMIT) || 200,
   // Fan chat: at most chatLimit messages per fan in any chatWindowMs.
   chatLimit: Number(process.env.CHAT_LIMIT) || 5,
   chatWindowMs: Number(process.env.CHAT_WINDOW_MS) || 10_000,

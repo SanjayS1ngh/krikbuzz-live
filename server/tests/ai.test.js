@@ -184,6 +184,8 @@ describe('Number guard', () => {
     ['स्कोर १२', { runs: 12 }, []],
     ['1,000 runs', { runs: 10 }, [1000]],
     ['no numbers here', {}, []],
+    ['overs of 10, 12 and 35', { runsPerOver: [10, 12, 35] }, []], // a list must not read as one number
+    ['1012 runs', { runsPerOver: [10, 12] }, [1012]],
   ])('"%s" with %j', (text, facts, invented) => expect(inventedNumbers(text, facts)).toEqual(invented));
 });
 

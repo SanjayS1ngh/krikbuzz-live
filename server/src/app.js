@@ -14,6 +14,7 @@ const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
 // and send requests to it without opening a real network port.
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1); // Railway's proxy is in front of us
 
   // Parse JSON request bodies into req.body (max 10 KB: no huge payloads).
   app.use(express.json({ limit: '10kb' }));

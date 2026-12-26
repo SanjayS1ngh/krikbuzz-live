@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../src/app.js';
+import { config } from '../src/config.js';
 import { closePool, query } from '../src/db/pool.js';
 import { createUser } from '../src/db/users.js';
 import { hashPassword } from '../src/auth/password.js';
@@ -66,10 +67,20 @@ describe('POST /api/auth/signup', () => {
     [{ ...fan, email: 'not-an-email' }],
     [{ ...fan, password: 'short' }],
     [{ ...fan, name: '' }],
+    [{ ...fan, name: '\u200B \u202E' }], // nothing you can see
+    [{ ...fan, name: 'chutiya' }],
+    [{ ...fan, name: 'www.bets.example' }],
+    [{ ...fan, password: 'क'.repeat(25) }], // 75 bytes: bcrypt would ignore the end
     [{}],
   ])('rejects invalid input with 400: %j', async (body) => {
     const res = await request(app).post('/api/auth/signup').send(body);
     expect(res.status).toBe(400);
+  });
+
+  it('accepts a Hindi password that fits, and tidies the name', async () => {
+    const res = await request(app).post('/api/auth/signup').send({ ...fan, password: 'क'.repeat(24), name: '  आशा\n  Rao ' });
+    expect(res.status).toBe(201);
+    expect(res.body.user.name).toBe('आशा Rao');
   });
 
   it('stores a bcrypt hash, never the plain password', async () => {
@@ -150,5 +161,37 @@ describe('Roles enforced on the server', () => {
       .set('Authorization', `Bearer ${token}`);
     expect(res.status).not.toBe(401);
     expect(res.status).not.toBe(403);
+  });
+});
+
+describe('Too many tries', () => {
+  it('stops guessing one account, but not other accounts or other people', async () => {
+    const app2 = createApp();
+    const login = (ip, email, password) => request(app2).post('/api/auth/login').set('X-Real-IP', ip).send({ email, password });
+    await request(app2).post('/api/auth/signup').send(fan);
+    for (let i = 0; i < config.loginFails; i++) expect((await login('1.1.1.1', fan.email, 'wrong-one')).status).toBe(401);
+
+    const stopped = await login('1.1.1.1', ' FAN@example.com', fan.password);
+    expect(stopped.status).toBe(429);
+    expect(stopped.body).toMatchObject({ code: 'rate-limited', retryAfter: expect.any(Number) });
+    expect(Number(stopped.headers['retry-after'])).toBeGreaterThan(0);
+    expect((await login('1.1.1.1', 'other@example.com', 'wrong-one')).status).toBe(401);
+    expect((await login('2.2.2.2', fan.email, fan.password)).status).toBe(200);
+  });
+
+  it('successful logins never count', async () => {
+    const app2 = createApp();
+    await request(app2).post('/api/auth/signup').send(fan);
+    for (let i = 0; i < config.loginFails + 3; i++) {
+      expect((await request(app2).post('/api/auth/login').send({ email: fan.email, password: fan.password })).status).toBe(200);
+    }
+  });
+
+  it('limits signups from one address', async () => {
+    const app2 = createApp();
+    const signup = (ip) => request(app2).post('/api/auth/signup').set('X-Real-IP', ip).send({});
+    for (let i = 0; i < config.signupLimit; i++) await signup('3.3.3.3');
+    expect((await signup('3.3.3.3')).status).toBe(429);
+    expect((await signup('4.4.4.4')).status).toBe(400);
   });
 });

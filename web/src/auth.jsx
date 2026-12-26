@@ -3,6 +3,7 @@ import { api } from './api.js';
 
 // Who is logged in. The token is kept in localStorage so a refresh stays logged in.
 const TOKEN_KEY = 'krikbuzz.token';
+const RETRY_MS = 5_000;
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
 
@@ -22,16 +23,30 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!token || user) return;
     let stopped = false;
-    api('/auth/me', { token }).then(
-      (data) => { if (!stopped) setUser(data.user); },
-      (err) => {
-        // Only a rejected token logs you out; being offline doesn't.
-        if (stopped || err.status !== 401) return;
-        storage.clear();
-        setToken(null);
-      },
-    );
-    return () => { stopped = true; };
+    let timer = null;
+    function ask() {
+      clearTimeout(timer);
+      api('/auth/me', { token }).then(
+        (data) => { if (!stopped) setUser(data.user); },
+        (err) => {
+          if (stopped) return;
+          clearTimeout(timer);
+          if (err.status !== 401) { // offline or a server hiccup: still logged in, so ask again
+            timer = setTimeout(ask, RETRY_MS);
+            return;
+          }
+          storage.clear();
+          setToken(null);
+        },
+      );
+    }
+    ask();
+    window.addEventListener('online', ask);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      window.removeEventListener('online', ask);
+    };
   }, [token, user]);
 
   const value = useMemo(() => {
