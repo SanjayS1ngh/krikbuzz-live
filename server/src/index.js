@@ -1,10 +1,12 @@
 import { startCommentary } from './ai/commentary.js';
+import { startSummaries } from './ai/summary.js';
 import { createApp } from './app.js';
 import { migrate } from './db/migrate.js';
 import { closePool } from './db/pool.js';
 import { seedAdmin } from './auth/seedAdmin.js';
 import { config } from './config.js';
 import { Simulator, simulators } from './sim/simulator.js';
+import { startWicketAlerts } from './push/alerts.js';
 import { startLeaderElection } from './sim/leader.js';
 import { attachHub } from './ws/hub.js';
 
@@ -25,6 +27,8 @@ async function main() {
   // WebSockets share the same port: /ws upgrades the HTTP connection.
   const hub = attachHub(server);
   startCommentary({ watching: hub.watching });
+  startSummaries({ watching: hub.watching });
+  startWicketAlerts();
 
   // Only the instance that wins the lock runs the demo match simulator.
   let election = null;

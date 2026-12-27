@@ -83,6 +83,8 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 | POST | `/api/matches/:id/chat` (Bearer) `{text}` → `{message}` | ✅ done |
 | GET | `/api/matches/:id/commentary?since=<seq>` → `{commentary}`, one line per ball | ✅ done |
 | POST | `/api/matches/:id/ask` (Bearer) `{question}` → `{answer, seq}` | ✅ done |
+| GET | `/api/matches/:id/summaries` → `{summaries}`, the latest finished innings | ✅ done |
+| GET, POST, DELETE | `/api/matches/:id/alerts`: push key, turn wicket alerts on `{subscription}`, off `{endpoint}` | ✅ done |
 | WS | `/ws?matchId=<id>&since=<seq>` → every ball as `{"type":"ball","seq":...}` | ✅ done |
 
 ## Realtime (WebSocket)
@@ -107,6 +109,17 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
 - If the innings ends early, guesses for overs that were never bowled are `void` and don't count.
 - After scoring, the new leaderboard is pushed to every connected fan as `{"type":"leaderboard", ...}`.
 - The rules are pure functions in `server/src/cricket/predictions.js`, used by the server and the web app.
+
+## Wicket alerts (push notifications)
+
+- A fan turns them on with the bell. The browser gives us a push address, and the server sends "WICKET!" there, also
+  when the app is closed. On iPhone the app must be on the Home Screen first.
+- The demo match never stops, so each phone gets at most one alert every 5 minutes (`PUSH_GAP_MS`), and alerts end after
+  3 hours (`PUSH_HOURS`).
+- Only the known push services of Chrome, Safari, Firefox and Edge are accepted as addresses. Otherwise anyone could make our
+  server send requests wherever they like.
+- The server makes its push keys once and keeps them in the database, or takes `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`.
+- Sending happens beside the live feed: a slow push service can't hold up a ball.
 
 ## Fan chat
 
@@ -133,6 +146,11 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
   - **Fresh lines:** a wicket or the end of an innings gets a line written for that very ball, at most one a minute
     (`COMMENTARY_GAP_MS`) and only while someone is watching.
   - Until the bank has a line for a kind of ball, it gets a plain one from our own code; `by` says which (`ai` or `template`).
+- **Innings summary** (`server/src/ai/summary.js`): when an innings ends, our code finds the facts and the AI picks three and
+  words them. Each highlight names its fact and is checked against that one fact: same numbers, same players, right winner.
+  If anything is wrong, or the AI is down, the facts themselves are the summary. Pushed as `{"type":"summary", ...}`.
+- **Ask by voice** (`web/src/useVoice.js`): the browser's own speech recognition writes the question, and the answer is read
+  out. Browsers without it show no microphone.
 - **Two models:** each Groq model has its own limit. Moderation and Ask try a second model when the first one fails.
 - **Ask the match:** the whole current game goes along as facts, with orders to answer only from them and to refuse the rest.
   `seq` says which ball the answer is correct for. 5 questions per fan per minute, then **429**; **503** if the AI is down.

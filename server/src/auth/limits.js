@@ -28,6 +28,7 @@ function limiter(options) {
   });
 }
 
+export const alertLimit = limiter({ limit: 200, keyGenerator: address });
 export const signupLimit = limiter({ limit: config.signupLimit, keyGenerator: address });
 
 // Only failed logins count. First per account, then for one address trying many accounts.

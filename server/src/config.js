@@ -16,6 +16,10 @@ export const config = {
   loginFails: Number(process.env.LOGIN_FAILS) || 10, // wrong passwords for one account, from one address
   loginFailsPerAddress: Number(process.env.LOGIN_FAILS_PER_ADDRESS) || 200,
   signupLimit: Number(process.env.SIGNUP_LIMIT) || 200,
+  // Wicket alerts: at most one per gap for each phone, and they end after some hours.
+  pushGapMs: Number(process.env.PUSH_GAP_MS) || 5 * 60_000,
+  pushHours: Number(process.env.PUSH_HOURS) || 3,
+  publicUrl: process.env.PUBLIC_URL || 'https://server-production-057d89c0.up.railway.app', // push services want to know who sends
   // Fan chat: at most chatLimit messages per fan in any chatWindowMs.
   chatLimit: Number(process.env.CHAT_LIMIT) || 5,
   chatWindowMs: Number(process.env.CHAT_WINDOW_MS) || 10_000,
@@ -28,6 +32,8 @@ export const config = {
   // gets a line the AI wrote earlier (see ai/phrases.js).
   commentaryModels: models(process.env.COMMENTARY_MODELS, [SMALL]),
   commentaryGapMs: Number(process.env.COMMENTARY_GAP_MS) || 60_000,
+  // Innings summaries stay off the large model, which moderation and Ask depend on.
+  summaryModels: models(process.env.SUMMARY_MODELS, [SMALL]),
   phraseModels: models(process.env.PHRASE_MODELS, [LARGE, SMALL]),
   // Ask the match: at most askLimit questions per fan in any askWindowMs.
   askModels: models(process.env.ASK_MODELS, [LARGE, SMALL]),

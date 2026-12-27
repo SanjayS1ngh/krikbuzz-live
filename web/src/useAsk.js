@@ -15,6 +15,7 @@ export function useAsk(matchId) {
     setError(null);
   }
 
+  // Returns the answer, or undefined if there is none.
   async function ask(question) {
     if (!question.trim() || asking) return;
     if (!token) {
@@ -27,6 +28,7 @@ export function useAsk(matchId) {
       const { answer, seq } = await api(`/matches/${matchId}/ask`, { method: 'POST', token, body: { question } });
       setAnswers((list) => [{ id: `${seq}-${list.length}`, question, answer }, ...list].slice(0, 20));
       setDraft('');
+      return answer;
     } catch (err) {
       setDraft(question);
       setError(err.message);

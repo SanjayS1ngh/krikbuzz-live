@@ -34,7 +34,7 @@ const single = { runsBat: 1 };
 
 beforeEach(async () => {
   vi.stubEnv('GROQ_API_KEY', ''); // never the real AI in tests
-  await query('TRUNCATE balls, commentary, phrases, questions, users RESTART IDENTITY CASCADE');
+  await query('TRUNCATE balls, commentary, phrases, summaries, questions, users RESTART IDENTITY CASCADE');
   sim = new Simulator({ matchId: 'demo', intervalMs: 999999, oversPerInnings: 20, rng: seededRng(3) });
   await sim.init();
   token = signToken(await createUser({ email: 'a@test.com', passwordHash: 'x', name: 'Asha' }));

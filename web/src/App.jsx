@@ -26,7 +26,7 @@ export function App() {
   const playing = status === 'ready' && match.balls.length > 0;
   return (
     <div className="app">
-      <Nav page={page} ball={playing ? match.balls.at(-1) : null} />
+      <Nav matchId={MATCH_ID} page={page} ball={playing ? match.balls.at(-1) : null} />
       <main ref={main} tabIndex={-1}>
         {savedAt && <OfflineNote savedAt={savedAt} />}
         {status === 'loading' && <LoadingState />}
@@ -38,7 +38,7 @@ export function App() {
   );
 }
 
-function Match({ page, match, connection, leaderboard, chat, receiveChat, commentary, failed, retryExtras }) {
+function Match({ page, match, connection, leaderboard, chat, receiveChat, commentary, summaries, failed, retryExtras }) {
   // These live here, above the pages, so what you typed or asked is still there when you come back.
   const asking = useAsk(MATCH_ID);
   const chatting = useChat(MATCH_ID, receiveChat);
@@ -51,8 +51,8 @@ function Match({ page, match, connection, leaderboard, chat, receiveChat, commen
     <>
       <Announcer ball={match.balls.at(-1)} oversPerInnings={match.oversPerInnings} />
       {seenLive && <div hidden={page !== 'live'}><ScoreHero match={match} connection={connection} /></div>}
-      {page === 'scorecard' && <Scorecard match={match} />}
-      {page === 'balls' && <div className="page narrow"><h1>Ball by ball</h1><Feed balls={match.balls} commentary={commentary} /></div>}
+      {page === 'scorecard' && <Scorecard match={match} summaries={summaries} />}
+      {page === 'balls' && <div className="page narrow"><h1>Ball by ball</h1><Feed balls={match.balls} commentary={commentary} summaries={summaries} /></div>}
       {page === 'predict' && (
         <WithLineup>
           <Predict match={match} {...predictions} />

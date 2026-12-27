@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { oversString, runRate } from '../../../server/src/cricket/engine.js';
 import { teamName } from '../format.js';
+import { Summary } from './Summary.jsx';
 import { matchFacts, OFF_THE_FIELD, picture } from '../players.js';
 
 // One innings at a time, with every player's face. Point at a player, tap one, or
 // reach one with the Tab key, and their portrait and facts show beside the table.
-export function Scorecard({ match }) {
+export function Scorecard({ match, summaries }) {
   const [chosenInnings, setInnings] = useState(null); // null = the one being played
   const [role, setRole] = useState('bat');
   const [chosen, setChosen] = useState(null);
@@ -25,6 +26,7 @@ export function Scorecard({ match }) {
           <Switch label="Batting or bowling" value={role} onChange={setRole} options={[['bat', 'Batting'], ['bowl', 'Bowling']]} />
         </div>
       </div>
+      {inn.complete && summaries[inn.innings] && <Summary summary={summaries[inn.innings]} team={inn.battingTeam} />}
       <div className="card-columns">
         {role === 'bat'
           ? <Batting match={match} inn={inn} shown={shown} choose={setChosen} />

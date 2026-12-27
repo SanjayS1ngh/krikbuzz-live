@@ -1,4 +1,5 @@
 import { useAuth } from '../auth.jsx';
+import { useAlerts } from '../useAlerts.js';
 import { PAGES } from '../useRoute.js';
 import { AuthDialog } from './AuthDialog.jsx';
 
@@ -12,19 +13,26 @@ const ICONS = {
 };
 
 // The menu: down the left side on a computer, along the bottom on a phone.
-export function Nav({ page, ball }) {
+export function Nav({ page, ball, matchId }) {
+  const alerts = useAlerts(matchId);
   const { user, logout, asking, openLogin, closeLogin } = useAuth();
   return (
     <header className="side">
       <div className="side-top">
         <p className="brand"><img src="/favicon.svg" alt="" width="24" height="24" />Krikbuzz Live</p>
         {ball && page !== 'live' && (
-          <a className="mini" href="#live" aria-label={`Live score: ${ball.battingTeam} ${ball.score.runs} for ${ball.score.wickets}, ${ball.score.overs} overs`}>
+          <a className="mini" href="#live"><span className="sr-only">Live score: </span>
             <b>{ball.battingTeam} {ball.score.runs}/{ball.score.wickets}</b><span>{ball.score.overs} overs</span>
           </a>
         )}
         <div className="account">
           {user && <span className="account-name">{user.name}</span>}
+          {alerts.offered && (
+            <button className="button quiet bell" data-on={alerts.on} disabled={alerts.busy} onClick={alerts.toggle}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20.500a2.200 2.200 0 0 0 4 0" /></svg>
+              <span>Wicket alerts {alerts.on ? 'on' : 'off'}</span>
+            </button>
+          )}
           <button className="button quiet" onClick={user ? logout : openLogin}>{user ? 'Log out' : 'Log in'}</button>
         </div>
       </div>
@@ -35,6 +43,7 @@ export function Nav({ page, ball }) {
           </a>
         ))}
       </nav>
+      <p className="alert-note" role="status">{alerts.note}</p>
       {asking && <AuthDialog onClose={closeLogin} />}
     </header>
   );

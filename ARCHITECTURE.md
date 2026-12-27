@@ -12,6 +12,10 @@ flowchart LR
   Bus --> Hub
   Bus --> Com[AI commentary]
   API --> DB
+  Bus --> Push[Wicket alerts]
+  Push -- "WICKET!" --> Phones[Browsers' push services]
+  Bus --> Sum[Innings summary]
+  Sum --> Groq
   Hub -- "missed balls" --> DB
   API -- "chat, ask" --> Groq[Groq AI]
   Com --> Groq

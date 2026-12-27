@@ -41,3 +41,26 @@ async function savedFirst(request, keep) {
   }
   return response;
 }
+
+// A wicket alert from the server (server/src/push/alerts.js). It also arrives when the app is closed.
+self.addEventListener('push', (event) => {
+  let message = {};
+  try { message = event.data.json(); } catch { /* show the plain text below */ }
+  event.waitUntil(self.registration.showNotification(message.title ?? 'Krikbuzz Live', {
+    body: message.body ?? 'Something happened in the match.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: 'wicket', // a new one takes the place of the last, so they don't pile up
+    renotify: true,
+  }));
+});
+
+// Tapping it brings the open app forward, or opens it.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (open) return open.focus();
+    return self.clients.openWindow('/#live');
+  })());
+});

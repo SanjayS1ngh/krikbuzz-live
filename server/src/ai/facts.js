@@ -39,7 +39,7 @@ export async function gameFacts(matchId) {
   };
 }
 
-function inningsFacts(rows) {
+export function inningsFacts(rows) {
   const state = replayInnings(rows, config.oversPerInnings);
   const balls = rows.map(publicBall);
   return {

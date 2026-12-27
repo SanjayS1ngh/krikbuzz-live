@@ -23,6 +23,7 @@ export function useMatchFeed(matchId) {
   const [leaderboard, setLeaderboard] = useState(null); // null until it has loaded
   const [chat, setChat] = useState(null); // null until it has loaded
   const [commentary, setCommentary] = useState({}); // ball seq -> the AI's line
+  const [summaries, setSummaries] = useState({}); // innings -> its summary, once it is over
   const [failed, setFailed] = useState({}); // which extras didn't load, by name
   const loadExtras = useRef(() => {});
   const [error, setError] = useState(null);
@@ -31,6 +32,10 @@ export function useMatchFeed(matchId) {
   const receiveChat = useCallback((messages) => setChat((list) => addMessages(list ?? [], messages)), []);
   const receiveLines = useCallback((lines) => setCommentary((known) => ({
     ...known, ...Object.fromEntries(lines.filter((l) => l.by === 'ai').map((l) => [l.seq, l.text])),
+  })), []);
+
+  const receiveSummaries = useCallback((list) => setSummaries((known) => ({
+    ...known, ...Object.fromEntries(list.map((s) => [s.innings, s])),
   })), []);
 
   useEffect(() => {
@@ -58,7 +63,7 @@ export function useMatchFeed(matchId) {
       return next;
     }
 
-    // Chat, leaderboard and commentary. Asked for on every (re)connect, because missed ones
+    // Chat, leaderboard, commentary and summaries. Asked for on every (re)connect, because missed ones
     // are not replayed. If one fails, the match carries on and that panel offers a retry.
     loadExtras.current = () => {
       const firstSeq = state?.balls[0]?.seq ?? 1;
@@ -72,6 +77,7 @@ export function useMatchFeed(matchId) {
       extra('leaderboard', 'leaderboard', (d) => setLeaderboard(d.leaderboard));
       extra('chat', 'chat', (d) => receiveChat(d.messages));
       extra('commentary', `commentary?since=${firstSeq - 1}`, (d) => receiveLines(d.commentary));
+      extra('summaries', 'summaries', (d) => receiveSummaries(d.summaries));
     };
 
     async function start() {
@@ -127,6 +133,7 @@ export function useMatchFeed(matchId) {
         }
         if (message.type === 'leaderboard') setLeaderboard(message.leaderboard);
         if (message.type === 'commentary') receiveLines(message.lines);
+        if (message.type === 'summary') receiveSummaries([message.summary]);
         if (message.type === 'chat') receiveChat([message.message]);
       };
       ws.onclose = retryLater;
@@ -184,9 +191,9 @@ export function useMatchFeed(matchId) {
       window.removeEventListener('online', wake);
       document.removeEventListener('visibilitychange', wake);
     };
-  }, [matchId, attempt, receiveChat, receiveLines]);
+  }, [matchId, attempt, receiveChat, receiveLines, receiveSummaries]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const retryExtras = useCallback(() => loadExtras.current(), []);
-  return { status, connection, savedAt, match, leaderboard, chat, receiveChat, commentary, failed, retryExtras, error, retry };
+  return { status, connection, savedAt, match, leaderboard, chat, receiveChat, commentary, summaries, failed, retryExtras, error, retry };
 }
