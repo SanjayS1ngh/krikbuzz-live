@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { inningsStory, startSummaries, summaryProblem } from '../src/ai/summary.js';
+import { checkedSummary, inningsStory, startSummaries } from '../src/ai/summary.js';
 import { createApp } from '../src/app.js';
 import { seededRng } from '../src/cricket/outcomes.js';
 import { inningsBalls } from '../src/db/balls.js';
@@ -69,7 +69,7 @@ describe('Innings summary', () => {
 
   it.each([
     ['is down', () => new Response('', { status: 429 })],
-    ['invents a number', { summary: 'He made 9999.', highlights: [{ fact: 1, text: 'a' }, { fact: 2, text: 'b' }, { fact: 3, text: 'c' }] }],
+    ['invents every number', { summary: 'He made 9999.', highlights: [1, 2, 3].map((fact) => ({ fact, text: `He made ${fact}999.` })) }],
   ])('falls back to the facts when the AI %s', async (_, reply) => {
     fakeAi(reply);
     stop = startSummaries({ watching: () => true });
@@ -94,15 +94,27 @@ describe('Checking the AI summary', () => {
     winner: 'Mumbai Mavericks',
   };
   const good = [{ fact: 1, text: 'Mehta led the way with 61 off 40.' }, { fact: 2, text: 'Raj took 3 wickets for 25.' }, { fact: 3, text: 'Over 17 brought 17 runs.' }];
-  const check = (summary, highlights = good) => summaryProblem({ summary, highlights }, story);
+  const check = (summary, highlights = good) => checkedSummary({ summary, highlights }, story);
 
-  it('accepts a true one', () => expect(check('Mumbai won by 5 wickets, led by Mehta with 61.')).toBeNull());
+  it('keeps a true one as the AI wrote it', () => {
+    expect(check('Mumbai won by 5 wickets, led by Mehta with 61.')).toEqual({
+      by: 'ai', text: 'Mumbai won by 5 wickets, led by Mehta with 61.', highlights: good.map((h) => h.text),
+    });
+  });
   it.each([
-    ['another player for a true number', 'Fine.', [{ fact: 1, text: 'Senthil Raj made 61 off 40.' }, good[1], good[2]]],
-    ['a number from another fact', 'Fine.', [{ fact: 1, text: 'Mehta hit 25 off 40.' }, good[1], good[2]]],
-    ['the wrong winner', 'Chennai won a close one.', good],
-    ['the same highlight twice', 'Fine.', [good[0], good[0], good[2]]],
-    ['a fact that does not exist', 'Fine.', [good[0], good[1], { fact: 9, text: 'Great.' }]],
-    ['two highlights', 'Fine.', good.slice(0, 2)],
-  ])('refuses %s', (_, summary, highlights) => expect(check(summary, highlights)).toBeTruthy());
+    ['another player for a true number', { fact: 1, text: 'Senthil Raj made 61 off 40.' }],
+    ['a number from another fact', { fact: 1, text: 'Mehta hit 25 off 40.' }],
+    ['the wrong winner', { fact: 1, text: 'Mehta made 61 as Chennai won.' }],
+  ])('replaces only the highlight with %s by its fact', (_, bad) => {
+    expect(check('Fine.', [bad, good[1], good[2]]).highlights).toEqual([`${story.facts[0]}.`, good[1].text, good[2].text]);
+  });
+  it('replaces a wrong summary by the result', () => expect(check('Chennai won a close one.').text).toBe(`${story.result}.`));
+  it('fills up to three when a highlight is missing, repeated or about nothing', () => {
+    for (const third of [[], [good[1]], [{ fact: 9, text: 'Great.' }]]) {
+      expect(check('Fine.', [good[0], good[1], ...third]).highlights).toEqual([good[0].text, good[1].text, `${story.facts[2]}.`]);
+    }
+  });
+  it('gives up when hardly anything is right', () => {
+    expect(check('Fine.', [{ fact: 1, text: 'He made 999.' }, { fact: 2, text: 'He took 9.' }, good[2]])).toBeNull();
+  });
 });

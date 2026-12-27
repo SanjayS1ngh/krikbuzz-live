@@ -75,7 +75,7 @@ export function inningsStory(rows) {
   const f = inningsFacts(rows);
   const balls = rows.map(publicBall);
   const last = balls.at(-1);
-  const list = (names) => names.join(' and ');
+  const list = (names) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
   const facts = [];
 
   const top = f.batters.filter((b) => f.topScorers.names.includes(b.name));
@@ -113,9 +113,7 @@ async function writeWithAi(story) {
       models: config.summaryModels, system: ORDERS, data: { result, facts: facts.map((text, i) => ({ fact: i + 1, text })) },
       format: FORMAT, maxTokens: 1200, timeoutMs: 12_000, temperature: 0.5,
     }));
-    const problem = summaryProblem(reply, story);
-    if (problem) throw new Error(problem);
-    return { text: reply.summary.trim(), highlights: reply.highlights.map((h) => h.text.trim()), by: 'ai' };
+    return checkedSummary(reply, story);
   } catch (err) {
     console.error('AI summary not used:', err.message);
     return null;
@@ -124,21 +122,38 @@ async function writeWithAi(story) {
 
 const PLAYERS = Object.values(TEAMS).flatMap((t) => t.players);
 
-// What is wrong with the AI's summary, or null.
-export function summaryProblem({ summary, highlights }, { result, facts, winner }) {
-  if (highlights.length !== 3 || new Set(highlights.map((h) => h.fact)).size !== 3) return 'not three different highlights';
-  const all = [result, ...facts].join('\n');
-  const parts = [[summary, all, 300], ...highlights.map((h) => [h.text, facts[h.fact - 1], 180])];
-  for (const [text, source, longest] of parts) {
-    if (!source || !text.trim() || text.length > longest) return `a missing or overlong part: ${text}`;
-    const [number] = inventedNumbers(text, source);
-    if (number !== undefined) return `the number ${number} is not in its fact: ${text}`;
-    const stranger = PLAYERS.find((p) => mentions(text, p) && !source.includes(p));
-    if (stranger) return `${stranger} is not in its fact: ${text}`;
-    const claimed = Object.keys(TEAMS).map(teamName).find((t) => new RegExp(`\\b${t.split(' ')[0]}\\b[^.]{0,40}\\b(?:won|wins?|beat|victory|victorious|triumph\\w*)\\b`, 'i').test(text) && !/\bto win\b/i.test(text));
-    if (claimed && claimed !== winner) return `${claimed} did not win: ${text}`;
+// Keeps the AI's sentences that are true. A wrong one gives way to the plain fact, so one
+// slip doesn't cost the whole summary. Too little left: null, and the facts are used.
+export function checkedSummary({ summary, highlights }, story) {
+  const { result, facts } = story;
+  const kept = [];
+  const used = new Set();
+  let good = 0;
+  for (const { fact, text } of highlights) {
+    const source = facts[fact - 1];
+    if (!source || used.has(fact) || kept.length === 3) continue;
+    used.add(fact);
+    const problem = wrongSentence(text, source, story, 180);
+    if (problem) console.warn(`AI highlight replaced by its fact (${problem}): ${text}`);
+    else good++;
+    kept.push(problem ? `${source}.` : text.trim());
   }
-  return null;
+  for (let i = 0; i < facts.length && kept.length < 3; i++) if (!used.has(i + 1)) kept.push(`${facts[i]}.`);
+  const problem = wrongSentence(summary, [result, ...facts].join('\n'), story, 300);
+  if (problem) console.warn(`AI summary sentence replaced by the result (${problem}): ${summary}`);
+  if (good < 2) return null;
+  return { text: problem ? `${result}.` : summary.trim(), highlights: kept, by: 'ai' };
+}
+
+// What is wrong with one sentence, compared with the text it comes from, or null.
+export function wrongSentence(text, source, { winner }, longest) {
+  if (!text.trim() || text.length > longest) return 'missing or too long';
+  const [number] = inventedNumbers(text, source);
+  if (number !== undefined) return `the number ${number}`;
+  const stranger = PLAYERS.find((p) => mentions(text, p) && !source.includes(p));
+  if (stranger) return `${stranger} is not in it`;
+  const claimed = Object.keys(TEAMS).map(teamName).find((t) => new RegExp(`\\b${t.split(' ')[0]}\\b[^.]{0,40}\\b(?:won|wins?|beat|victory|victorious|triumph\\w*)\\b`, 'i').test(text) && !/\bto win\b/i.test(text));
+  return claimed && claimed !== winner ? `${claimed} did not win` : null;
 }
 
 const mentions = (text, player) => [player, ...player.split(' ')].some((name) => new RegExp(`\\b${name}\\b`).test(text));
