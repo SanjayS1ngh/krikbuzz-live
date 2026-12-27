@@ -21,6 +21,38 @@ flowchart LR
   Com --> Groq
 ```
 
+## Data model
+
+```mermaid
+erDiagram
+  users ||--o{ predictions : makes
+  users ||--o{ chat_messages : writes
+  users ||--o{ questions : asks
+  matches ||--o{ balls : has
+  matches ||--o{ predictions : has
+  matches ||--o{ chat_messages : has
+  matches ||--o{ questions : has
+  matches ||--o{ summaries : has
+  matches ||--o{ push_subscriptions : has
+  balls ||--o| commentary : "gets one line"
+```
+
+| Table | Key | What matters |
+| --- | --- | --- |
+| `users` | `id`, unique `email` | bcrypt hash, role `fan` or `admin` |
+| `matches` | `id` | Its row is the lock between guesses and balls |
+| `balls` | (`match_id`, `seq`) | One delivery and the score after it; no `seq` is used twice |
+| `predictions` | `id`, unique (match, user, innings, over) | One guess per fan per over; points are empty until the over ends |
+| `chat_messages` | `id` | Also refused ones; only `visible` ones are shown |
+| `questions` | `id` | Questions to the AI, for the limit per fan |
+| `commentary` | (`match_id`, `seq`) | The AI's line for a ball |
+| `summaries` | (`match_id`, `innings`) | A text and three highlights |
+| `phrases` | unique (`kind`, `body`) | AI lines used again, with gaps for names |
+| `push_subscriptions` | `endpoint` | Browsers that want wicket alerts, and until when |
+| `server_values` | `name` | Values made once, such as the push keys |
+
+The tables are made by the numbered files in `server/src/db/migrations/`, each run once.
+
 ## The life of a ball
 
 1. Every 2.5 s the simulator invents a delivery. `applyBall()` in `server/src/cricket/engine.js` applies the rules:

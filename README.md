@@ -7,6 +7,35 @@ leaderboard, fan chat and "Ask the match", driven by an always-live simulated ma
 
 How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md)
 
+## Try it
+
+Open the live link: watching needs no account. To predict, chat or ask, sign up, or use this shared test login:
+
+| Role | Email | Password |
+|---|---|---|
+| Fan | `judge@example.com` | `krikbuzz-judge` |
+
+The admin login is not published here, because anyone could then bowl balls in the live match. To see that the role is
+enforced, call `POST /api/matches/demo/simulate` as the fan above: the answer is **403**. To try it as admin, run the project
+locally with your own `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+
+## Feature status
+
+| | Feature | Status |
+|---|---|---|
+| M1 | Sign up, log in, fan and admin roles | ✅ live |
+| M2 | Ball simulator, sequenced balls, scoreboard | ✅ live |
+| M3 | WebSocket fan-out, reconnect replay | ✅ live, tested with 50 fans |
+| M4 | Over predictions, lock, scoring, live leaderboard | ✅ live |
+| M5 | Fan chat, 5 messages per 10 s, moderation (422) | ✅ live |
+| M6 | AI commentary for every ball, Ask the match | ✅ live |
+| M7 | Mobile layout, loading, empty and error states, accessibility | ✅ live |
+| G1 | Several hub servers with Redis | ❌ not built, see ARCHITECTURE.md |
+| G2 | Innings summary with 3 highlights | ✅ live; written by our own code when the AI is over its limit |
+| Bonus | Installable app with an offline scorecard | ✅ live |
+| Bonus | Push notifications for wickets | ✅ live |
+| Bonus | Ask the match by voice | ✅ live, in browsers with speech recognition |
+
 ## Stack
 
 - **Server:** Node 22 + Express, `ws` for WebSockets
@@ -26,7 +55,14 @@ scripts/  Checks to run against the live link
 
 ## Run locally
 
-Requires Node 22 or newer, and `railway login` (or your own Postgres in `server/.env`).
+Requires Node 22 or newer, and `railway login` (or your own Postgres). With your own Postgres, first copy the settings file
+and fill it in:
+
+```bash
+cp server/.env.example server/.env
+```
+
+Then, either way:
 
 ```bash
 npm run build                    # installs everything and builds the web app
@@ -212,3 +248,18 @@ node scripts/check-feed.mjs https://server-production-057d89c0.up.railway.app
 node scripts/check-predictions.mjs https://server-production-057d89c0.up.railway.app   # about 40 s
 node scripts/load-test-ws.mjs https://server-production-057d89c0.up.railway.app   # 50 fans + a reconnect
 ```
+
+## AI usage log
+
+This project was built with an AI coding assistant, Claude Code. Every commit it worked on names it as co-author.
+
+| Part | What the AI did | What Sanjay did |
+|---|---|---|
+| Backend, M1 to M6 | Wrote the code, tests and docs | Decided what to build and in which order, ran the deploys, managed the accounts and keys |
+| Design | Drew three clickable designs and GIFs, then built the chosen one | Asked for the redesign, chose the stadium, the emoji effect and the celebrations |
+| Bonus features | Wrote voice, push alerts, offline mode and summaries | Chose which to build and tested them on a real phone |
+| Finding problems | Tested the live site, wrote the fixes | Read the server logs, spotted the disk filling up, brought two rounds of review notes |
+| Portraits and 3D players | Wrote the code that draws them. No image generator was used | |
+
+The running app also uses AI, through Groq: `openai/gpt-oss-120b` for Ask the match and chat moderation, `openai/gpt-oss-20b` for
+fresh commentary and summaries, each with the other or our own code as the backup.
