@@ -1,6 +1,7 @@
 import { startCommentary } from './ai/commentary.js';
 import { startSummaries } from './ai/summary.js';
 import { createApp } from './app.js';
+import { startCleanUp } from './db/cleanUp.js';
 import { migrate } from './db/migrate.js';
 import { closePool } from './db/pool.js';
 import { seedAdmin } from './auth/seedAdmin.js';
@@ -29,6 +30,7 @@ async function main() {
   startCommentary({ watching: hub.watching });
   startSummaries({ watching: hub.watching });
   startWicketAlerts();
+  startCleanUp();
 
   // Only the instance that wins the lock runs the demo match simulator.
   let election = null;

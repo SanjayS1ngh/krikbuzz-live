@@ -96,6 +96,7 @@ Only one instance may run the simulator. It holds a Postgres advisory lock, and 
 | One process | Simple to run and to reason about | Can't grow past one core until Redis is added |
 | Postgres for limits and locks | No extra service, and correct across instances | Slower than Redis under heavy load |
 | Commentary mostly from lines the AI wrote earlier | One request per ball used up Groq's daily limit in 20 minutes | Less specific than a fresh line, and lines come back over time |
+| Balls older than about 7 days are removed | The match adds 12 MB a day and the disk is small | Old games can't be looked up |
 | Plain `ws`, not Socket.IO | The contract is plain JSON messages | We wrote the reconnect logic ourselves |
 
 ## Tests

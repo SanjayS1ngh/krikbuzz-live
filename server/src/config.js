@@ -12,6 +12,9 @@ export const config = {
   oversPerInnings: Number(process.env.OVERS_PER_INNINGS) || 20,
   // Set SIMULATOR=off to run a server without the ball simulator.
   simulatorEnabled: process.env.SIMULATOR !== 'off',
+  // Old balls are removed so the disk doesn't fill up: about 7 days are kept (about 90 MB).
+  // KEEP_BALLS=0 keeps every ball for ever.
+  keepBalls: process.env.KEEP_BALLS === undefined ? 240_000 : Math.max(Number(process.env.KEEP_BALLS) || 0, 0),
   // Tries allowed per 15 minutes (see auth/limits.js).
   loginFails: Number(process.env.LOGIN_FAILS) || 10, // wrong passwords for one account, from one address
   loginFailsPerAddress: Number(process.env.LOGIN_FAILS_PER_ADDRESS) || 200,

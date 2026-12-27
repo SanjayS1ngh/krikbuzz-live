@@ -173,6 +173,8 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
   unit-tested in `tests/engine.test.js`. The scorecard is rebuilt with the same function.
 - **Don't change `OVERS_PER_INNINGS` while a game is stored half-way.** The game is rebuilt with the new number, and a lower
   one makes that fail. Change it only on an empty database.
+- **Old balls are removed** (`server/src/db/cleanUp.js`): the newest 240,000 are kept, about 7 days, so an endless match can't
+  fill the disk. The current game always stays whole. On a bigger disk, `KEEP_BALLS=0` keeps every ball.
 - If saving a ball fails, the next one first reloads the match from the database, so it can't get stuck on a used `seq`.
 - After a restart the simulator replays the current innings from the database and carries on.
 - Only one server instance runs the simulator: it must hold a Postgres **advisory lock** (leader election).
