@@ -125,3 +125,15 @@ export class Simulator {
 
 // The simulators running in THIS server instance (only on the leader).
 export const simulators = new Map();
+
+// Starts a match on the leader. Loading it takes a moment, and in that moment the lock can
+// be lost and won by another: then this one must not bowl, or there would be two.
+export async function startSimulator(options, isLeader = () => true) {
+  const sim = new Simulator(options);
+  await sim.init();
+  if (!isLeader()) return null;
+  simulators.set(options.matchId, sim);
+  sim.start();
+  console.log(`Simulator leader: ${options.matchId} match running from seq ${sim.seq}`);
+  return sim;
+}

@@ -4,16 +4,18 @@ import { query } from './pool.js';
 
 const MOST = 10_000; // subscriptions in all, so nobody can fill the database with them
 
-// Returns when the alerts end, or null if there is no room.
-export async function saveSubscription(matchId, { endpoint, p256dh, auth }, hours) {
+// Returns when the alerts end, or null if there is no room. Someone already on the
+// list can always renew, and alerts that have ended take no room.
+export async function saveSubscription(matchId, { endpoint, p256dh, auth }, hours, most = MOST) {
   const { rows } = await query(
     `INSERT INTO push_subscriptions (endpoint, match_id, p256dh, auth, expires_at)
-     SELECT $1, $2, $3, $4, now() + make_interval(hours => $5)
-     WHERE (SELECT count(*) FROM push_subscriptions) < $6
+     SELECT $1, $2, $3, $4, now() + $5::float8 * interval '1 hour'
+     WHERE EXISTS (SELECT 1 FROM push_subscriptions WHERE endpoint = $1)
+        OR (SELECT count(*) FROM push_subscriptions WHERE expires_at > now()) < $6
      ON CONFLICT (endpoint) DO UPDATE
-       SET match_id = $2, p256dh = $3, auth = $4, expires_at = now() + make_interval(hours => $5)
+       SET match_id = $2, p256dh = $3, auth = $4, expires_at = now() + $5::float8 * interval '1 hour'
      RETURNING expires_at`,
-    [endpoint, matchId, p256dh, auth, hours, MOST],
+    [endpoint, matchId, p256dh, auth, hours, most],
   );
   return rows[0]?.expires_at ?? null;
 }

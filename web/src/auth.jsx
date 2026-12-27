@@ -31,12 +31,8 @@ export function AuthProvider({ children }) {
         (err) => {
           if (stopped) return;
           clearTimeout(timer);
-          if (err.status !== 401) { // offline or a server hiccup: still logged in, so ask again
-            timer = setTimeout(ask, RETRY_MS);
-            return;
-          }
-          storage.clear();
-          setToken(null);
+          // Offline or a server hiccup: still logged in, so ask again. (A 401 is handled below.)
+          if (err.status !== 401) timer = setTimeout(ask, RETRY_MS);
         },
       );
     }
@@ -48,6 +44,20 @@ export function AuthProvider({ children }) {
       window.removeEventListener('online', ask);
     };
   }, [token, user]);
+
+  // Any request can find out that the login has expired: it lasts 7 days, and an open app may
+  // live longer. The log in box opens only if the fan was doing something, not by itself.
+  useEffect(() => {
+    function expired({ detail }) {
+      if (detail.token !== token) return; // an answer to an older login
+      storage.clear();
+      setToken(null);
+      setUser(null);
+      if (detail.asked) setAsking(true);
+    }
+    window.addEventListener('login-expired', expired);
+    return () => window.removeEventListener('login-expired', expired);
+  }, [token]);
 
   const value = useMemo(() => {
     // path is 'signup' or 'login'; both answer { token, user }.

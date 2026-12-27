@@ -6,7 +6,7 @@ import { migrate } from './db/migrate.js';
 import { closePool } from './db/pool.js';
 import { seedAdmin } from './auth/seedAdmin.js';
 import { config } from './config.js';
-import { Simulator, simulators } from './sim/simulator.js';
+import { simulators, startSimulator } from './sim/simulator.js';
 import { startWicketAlerts } from './push/alerts.js';
 import { startLeaderElection } from './sim/leader.js';
 import { attachHub } from './ws/hub.js';
@@ -38,17 +38,11 @@ async function main() {
     election = startLeaderElection({
       lockId: SIMULATOR_LOCK_ID,
       retryMs: 1000, // take over within a second or so when the old leader stops
-      onElected: async () => {
-        const sim = new Simulator({
-          matchId: 'demo',
-          intervalMs: config.ballIntervalMs,
-          oversPerInnings: config.oversPerInnings,
-        });
-        await sim.init();
-        simulators.set('demo', sim);
-        sim.start();
-        console.log(`Simulator leader: demo match running from seq ${sim.seq}`);
-      },
+      onElected: (isLeader) => startSimulator({
+        matchId: 'demo',
+        intervalMs: config.ballIntervalMs,
+        oversPerInnings: config.oversPerInnings,
+      }, isLeader),
       onLost: () => {
         simulators.get('demo')?.stop();
         simulators.delete('demo');

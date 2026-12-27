@@ -15,31 +15,35 @@ export function startLeaderElection({ lockId, onElected, onLost, retryMs = 5000 
 
   async function attempt() {
     if (stopped) return;
+    // This try's own connection. `client` is the leader's, so a slow old try can see that it
+    // no longer leads, and never touches a newer one's lock.
+    let mine = null;
+    let ended = false; // each try ends once, and starts the next one once
+    function end(err) {
+      if (ended) return;
+      ended = true;
+      if (client === mine) client = null;
+      mine?.release(err);
+      retryLater();
+    }
     try {
-      client = await getPool().connect();
-      const { rows } = await client.query('SELECT pg_try_advisory_lock($1) AS ok', [lockId]);
-      if (!rows[0].ok) {
-        // Someone else is leader. Hand the connection back and try again later.
-        client.release();
-        client = null;
-        return retryLater();
-      }
+      mine = await getPool().connect();
+      const { rows } = await mine.query('SELECT pg_try_advisory_lock($1) AS ok', [lockId]);
+      if (stopped) return mine.release(true); // closing the connection frees the lock
+      if (!rows[0].ok) return end(); // someone else is leader: hand the connection back, try again later
+      client = mine;
       // We are leader. If our connection dies we lose the lock, so stop leading.
-      client.on('error', (err) => {
+      mine.on('error', (err) => {
+        if (client !== mine) return;
         console.error('Leader connection lost:', err.message);
         onLost();
-        client?.release(err);
-        client = null;
-        retryLater();
+        end(err);
       });
-      await onElected();
+      // Anything slow in there must ask isLeader() before it starts to work.
+      await onElected(() => !stopped && client === mine);
     } catch (err) {
       console.error('Leader election failed:', err.message);
-      if (client) {
-        client.release(err);
-        client = null;
-      }
-      retryLater();
+      end(err);
     }
   }
 

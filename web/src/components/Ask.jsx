@@ -11,12 +11,18 @@ export function Ask({ draft, type, ask, asking, answers, error, loggedIn }) {
       if (answer) speak(answer);
     },
   });
+  // An old microphone problem must not hide what happens now.
+  function askTyped(question) {
+    voice.clearProblem();
+    ask(question);
+  }
+
   return (
     <div className="ask">
-      <form onSubmit={(e) => { e.preventDefault(); ask(draft); }}>
+      <form onSubmit={(e) => { e.preventDefault(); askTyped(draft); }}>
         <input
           value={draft}
-          onChange={(e) => type(e.target.value)}
+          onChange={(e) => { voice.clearProblem(); type(e.target.value); }}
           maxLength={200}
           placeholder={voice.listening ? 'Listening…' : 'Ask about this match'}
           aria-label="Ask about this match"
@@ -31,7 +37,7 @@ export function Ask({ draft, type, ask, asking, answers, error, loggedIn }) {
         <button className="button primary" disabled={Boolean(asking) || !draft.trim()}>{loggedIn ? 'Ask' : 'Log in to ask'}</button>
       </form>
       <div className="ask-ideas" role="group" aria-label="Questions to try">
-        {IDEAS.map((q) => <button key={q} className="button" disabled={Boolean(asking)} onClick={() => ask(q)}>{q}</button>)}
+        {IDEAS.map((q) => <button key={q} className="button" disabled={Boolean(asking)} onClick={() => askTyped(q)}>{q}</button>)}
       </div>
       <p className="ask-status form-error" role="status">{voice.problem ?? error}</p>
       <div className="answers" aria-live="polite">

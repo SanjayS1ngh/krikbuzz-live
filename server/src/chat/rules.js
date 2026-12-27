@@ -16,7 +16,8 @@ export function cleanText(value) {
 
 export const lengthOf = (text) => [...text].length; // an emoji counts as one, not two
 
-const LINK = /https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|xyz|shop|club|top|ru|me|ly|gg)\b/i;
+// "me" and "top" are also words ("Great ball.Me and dad"), so those need a / after them.
+const LINK = /https?:|www\.|\b[a-z0-9-]+\.(?:(?:com|net|org|io|xyz|shop|club|ru|ly|gg)\b|(?:me|top)\/)/i;
 const PHONE = /(?<!\d)(?:\+?91[ -]?)?[6-9]\d{4}[ -]?\d{5}(?!\d)/;
 
 // Only words with no innocent meaning in a cricket chat. The AI judges the rest.

@@ -24,6 +24,11 @@ export async function api(path, { method = 'GET', body, token, signal } = {}) {
     throw new ApiError("Can't reach the server. Check your connection and try again.", 0);
   }
   const data = await res.json().catch(() => null);
+  if (res.status === 401 && token) {
+    // The login has expired. auth.jsx hears this and logs the fan out, wherever it happened.
+    window.dispatchEvent(new CustomEvent('login-expired', { detail: { token, asked: method !== 'GET' } }));
+    throw new ApiError('Your login has expired. Please log in again.', 401);
+  }
   if (!res.ok || data === null) {
     throw new ApiError(data?.error ?? 'Something went wrong on our side. Try again in a moment.', res.status);
   }

@@ -56,6 +56,7 @@ export function useVoice({ onHearing, onHeard }) {
     supported: Boolean(Recognition),
     listening,
     problem,
+    clearProblem: () => setProblem(null),
     toggle: () => (listening ? recognition.current.stop() : start()),
   };
 }

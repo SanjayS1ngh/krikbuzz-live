@@ -49,6 +49,7 @@ export function usePredictions(matchId, match, leaderboard) {
     } catch (err) {
       setError(err.message);
       if (err.status === 409) load().catch(() => {}); // perhaps guessed on another device
+      if (err.status === 401) setWaiting({ ...target, bucket }); // sent again after logging in
     } finally {
       setSending(null);
     }

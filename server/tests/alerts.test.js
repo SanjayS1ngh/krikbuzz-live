@@ -6,6 +6,7 @@ import { createApp } from '../src/app.js';
 import { config } from '../src/config.js';
 import { seededRng } from '../src/cricket/outcomes.js';
 import { closePool, query } from '../src/db/pool.js';
+import { saveSubscription } from '../src/db/push.js';
 import { startWicketAlerts } from '../src/push/alerts.js';
 import { isPushAddress } from '../src/push/subscription.js';
 import { Simulator } from '../src/sim/simulator.js';
@@ -65,6 +66,28 @@ describe('Turning alerts on and off', () => {
     }
     expect((await turnOn({ ...browser('a'), keys: { p256dh: 'abc', auth: 'abc' } })).status).toBe(400);
     expect((await turnOn(undefined)).status).toBe(400);
+  });
+});
+
+describe('Room for subscriptions', () => {
+  const sub = (endpoint) => ({ endpoint, p256dh: 'k', auth: 'a' });
+  it('when full, refuses new phones but lets those on the list renew', async () => {
+    expect(await saveSubscription('demo', sub('one'), 3, 2)).toBeTruthy();
+    expect(await saveSubscription('demo', sub('two'), 3, 2)).toBeTruthy();
+    expect(await saveSubscription('demo', sub('three'), 3, 2)).toBeNull();
+    expect(await saveSubscription('demo', sub('one'), 3, 2)).toBeTruthy();
+  });
+  it('does not count alerts that have ended', async () => {
+    await saveSubscription('demo', sub('one'), 3, 1);
+    await query("UPDATE push_subscriptions SET expires_at = now() - interval '1 second'");
+    expect(await saveSubscription('demo', sub('two'), 3, 1)).toBeTruthy();
+  });
+  it('takes half hours', async () => {
+    for (let i = 0; i < 2; i++) { // new, and renewed
+      const minutes = (new Date(await saveSubscription('demo', sub('one'), 0.5)) - Date.now()) / 60_000;
+      expect(minutes).toBeGreaterThan(29);
+      expect(minutes).toBeLessThan(31);
+    }
   });
 });
 

@@ -125,6 +125,18 @@ async function writeWithAi(story) {
 }
 
 const OUTCOME = /\b(?:won|wins?|winning|winners?|beat|victor\w*|triumph\w*|los[et]s?|losing|defeat\w*|short|fail\w*|miss(?:ed|ing)?|reach(?:ed|ing)?|chased|successful\w*|defended|collaps\w*|comfortabl\w*)\b/i;
+const WINNING = '(?<!(?:was|were|been|being|got) )(?:won|wins|winning|beat|beats|defeated|victorious|triumph(?:s|ed)?|victory(?! (?:for|by)))';
+const LOSING = '(?:lost|loses?|losing|fell short|falls? short|falling short|short of|fail(?:s|ed)?|beaten|(?:was|were|been|being|got) defeated|defeat(?! (?:for|by)))';
+
+// Does the text say this about this team? "Mumbai ... won", with no other team in
+// between, or "a victory for Mumbai".
+function says(text, team, verbs, nouns) {
+  const cities = Object.keys(TEAMS).map((code) => teamName(code).split(' ')[0]);
+  const city = team.split(' ')[0];
+  const between = `(?:(?!\\b(?:${cities.join('|')})\\b)[^.])*?`;
+  return new RegExp(`\\b${city}\\b${between}\\b${verbs}\\b|\\b(?:${nouns}) (?:for|by) (?:the )?${city}\\b`, 'i').test(text);
+}
+
 const PLAYERS = Object.values(TEAMS).flatMap((t) => t.players);
 
 // Keeps the AI's sentences that are true. A wrong one gives way to the plain fact, so one
@@ -159,8 +171,12 @@ export function wrongSentence(text, source, { winner }, longest) {
   if (stranger) return `${stranger} is not in it`;
   // Before the chase there is nothing to win, lose, reach or miss.
   if (winner === null && OUTCOME.test(text.replace(/\bto win\b/gi, ''))) return 'an outcome, but nobody has won';
-  const claimed = Object.keys(TEAMS).map(teamName).find((t) => new RegExp(`\\b${t.split(' ')[0]}\\b[^.]{0,40}\\b(?:won|wins?|beat|victory|victorious|triumph\\w*)\\b`, 'i').test(text) && !/\bto win\b/i.test(text));
-  return claimed && claimed !== winner ? `${claimed} did not win` : null;
+  if (winner === null) return null;
+  for (const team of Object.keys(TEAMS).map(teamName)) {
+    if (team !== winner && says(text, team, WINNING, 'victory|win|triumph')) return `${team} did not win`;
+    if (team === winner && says(text, team, LOSING, 'defeat|loss')) return `${team} did not lose`;
+  }
+  return null;
 }
 
 const mentions = (text, player) => [player, ...player.split(' ')].some((name) => new RegExp(`\\b${name}\\b`).test(text));
