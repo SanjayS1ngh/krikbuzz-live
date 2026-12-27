@@ -127,7 +127,7 @@ async function writeWithAi(story) {
 // Words that tell a result. A list of what the AI may not say is short and safe; working out
 // whether "Chennai took the win" is true is neither.
 const OUTCOME = /\b(?:won|wins?|winning|winners?|beat(?:en|s)?|victor\w*|triumph\w*|los[et]s?|loss|losing|defeat\w*|short|fail\w*|miss(?:ed|ing)?|reach(?:ed|ing)?|chas(?:e[ds]?|ing)|successful\w*|defend(?:ed|ing)?|collaps\w*|comfortabl\w*)\b/i;
-const NO_RESULT = /\bto win\b|\blos(?:t|ing) (?:\d+|an?|the|their) wickets?\b/gi; // these only sound like one
+const NO_RESULT = /\bneed(?:s|ed|ing)? \d+(?: more)?(?: runs?)? to win\b|\blos(?:t|ing) (?:\d+|an?|the|their) wickets?\b/gi; // these only sound like one
 const PLAYERS = Object.values(TEAMS).flatMap((t) => t.players);
 
 // Keeps the AI's sentences that are true. A wrong one gives way to the plain fact, so one

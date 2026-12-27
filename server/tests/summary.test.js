@@ -131,7 +131,7 @@ describe('Checking the AI summary', () => {
   const first = { result: 'Mumbai Mavericks made 152/6 in 20.0 overs. Chennai Chargers need 153 to win', facts: story.facts, winner: null };
   it.each([
     // true or false, the AI doesn't get to say who won
-    'Chennai took the win.', 'Chennai made 160 in 19.2 overs and won.', 'Chennai chased it down.', 'Mumbai won by 5 wickets.', 'Mumbai fell short as Chennai won.',
+    'Chennai took the win.', 'Chennai made 160 in 19.2 overs and won.', 'Chennai chased it down.', 'Chennai went on to win.', 'Chennai held on to win.', 'Mumbai won by 5 wickets.', 'Mumbai fell short as Chennai won.',
     'Mumbai Mavericks lost the match.', 'Mumbai were beaten by 5 wickets.', 'A victory for Chennai Chargers.', 'A narrow defeat for Mumbai.', 'Mumbai lost 5 wickets but won.',
     // a real line from the live site, 27 Dec
     'Mumbai Mavericks finished with 152/6 in 20 overs, falling short of the target.',
