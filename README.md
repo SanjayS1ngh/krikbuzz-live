@@ -143,12 +143,13 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
   - **Saved lines** (`server/src/ai/phrases.js`): the AI writes a set of lines for each kind of ball, with gaps for the names.
     They are checked, stored, and filled in from each ball's data. A ball every 2.5 s is about 35,000 a day, far more
     than Groq's daily limit; this needs about 40 requests in total and keeps working when the limit is used up.
-  - **Fresh lines:** a wicket or the end of an innings gets a line written for that very ball, at most one a minute
-    (`COMMENTARY_GAP_MS`) and only while someone is watching.
+  - **Fresh lines:** a wicket or the end of an innings gets a line written for that very ball, at most one every
+    10 minutes (`COMMENTARY_GAP_MS`) and only while someone is watching.
   - Until the bank has a line for a kind of ball, it gets a plain one from our own code; `by` says which (`ai` or `template`).
 - **Innings summary** (`server/src/ai/summary.js`): when an innings ends, our code finds the facts and the AI picks three and
   words them. Each highlight names its fact and is checked against that one fact: same numbers, same players, right winner.
-  If anything is wrong, or the AI is down, the facts themselves are the summary. Pushed as `{"type":"summary", ...}`.
+  A wrong one gives way to its fact. The AI writes about every second innings (`SUMMARY_GAP_MS`), to stay inside Groq's
+  daily limit; the others are told by our own facts, and only AI ones carry the "AI summary" label. Pushed as `{"type":"summary", ...}`.
 - **Ask by voice** (`web/src/useVoice.js`): the browser's own speech recognition writes the question, and the answer is read
   out. Browsers without it show no microphone.
 - **Two models:** each Groq model has its own limit. Moderation and Ask try a second model when the first one fails.

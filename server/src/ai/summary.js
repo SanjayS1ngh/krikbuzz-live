@@ -15,7 +15,7 @@ import { inventedNumbers } from './numbers.js';
 // one fact: the same numbers, the same players. If anything is wrong, or the AI can't
 // be reached, the facts themselves are the summary.
 
-const QUIET_GAP_MS = 30 * 60_000; // with nobody watching, one AI summary per half hour is enough
+const QUIET_GAP_MS = 60 * 60_000; // with nobody watching, one AI summary an hour is enough
 
 const ORDERS = `You write for a cricket app. The user turn is JSON about an innings that just ended: "result" and a numbered list of "facts".
 Write "summary": one or two short sentences, at most 200 characters, on how the innings went, from the result and the facts.
@@ -56,7 +56,9 @@ export function startSummaries({ watching }) {
     try {
       const story = inningsStory(await inningsBalls(ball.matchId, ball.innings));
       let summary = null;
-      if (aiReady() && (watching(ball.matchId) || Date.now() - lastAi >= QUIET_GAP_MS)) {
+      // The match never ends and Groq's daily limit does, so not every innings can have one.
+      const gap = watching(ball.matchId) ? config.summaryGapMs : QUIET_GAP_MS;
+      if (aiReady() && Date.now() - lastAi >= gap) {
         lastAi = Date.now();
         summary = await writeWithAi(story);
       }

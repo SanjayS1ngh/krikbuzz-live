@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import request from 'supertest';
 import { checkedSummary, inningsStory, startSummaries } from '../src/ai/summary.js';
 import { createApp } from '../src/app.js';
+import { config } from '../src/config.js';
 import { seededRng } from '../src/cricket/outcomes.js';
 import { inningsBalls } from '../src/db/balls.js';
 import { closePool, query } from '../src/db/pool.js';
@@ -76,6 +77,24 @@ describe('Innings summary', () => {
     await playInnings();
     await expect.poll(get).toHaveLength(1);
     expect((await get())[0].by).toBe('template');
+  });
+
+  it('uses the backup model when the first is over its limit, and asks once per gap', async () => {
+    await playInnings();
+    const { facts } = inningsStory(await inningsBalls('demo', 1));
+    await query('TRUNCATE balls CASCADE');
+    let calls = 0;
+    const good = { summary: 'A lively innings.', highlights: [1, 2, 3].map((fact) => ({ fact, text: `${facts[fact - 1]}!` })) };
+    const ai = fakeAi(() => (calls++ === 0 ? new Response('', { status: 429 }) : Response.json({ choices: [{ message: { content: JSON.stringify(good) } }] })));
+    stop = startSummaries({ watching: () => true });
+    await playInnings();
+    await expect.poll(get).toHaveLength(1);
+    expect((await get())[0].by).toBe('ai');
+    expect(ai.mock.calls.map((c) => JSON.parse(c[1].body).model)).toEqual(config.summaryModels);
+    await playInnings(9);
+    await expect.poll(get).toHaveLength(2);
+    expect((await get())[0].by).toBe('template');
+    expect(ai).toHaveBeenCalledTimes(2);
   });
 
   it('names the winner after the chase', async () => {

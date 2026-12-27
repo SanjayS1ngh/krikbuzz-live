@@ -31,9 +31,11 @@ export const config = {
   // Commentary: big moments get a fresh AI line, at most one per gap. Every other ball
   // gets a line the AI wrote earlier (see ai/phrases.js).
   commentaryModels: models(process.env.COMMENTARY_MODELS, [SMALL]),
-  commentaryGapMs: Number(process.env.COMMENTARY_GAP_MS) || 60_000,
-  // Innings summaries stay off the large model, which moderation and Ask depend on.
-  summaryModels: models(process.env.SUMMARY_MODELS, [SMALL]),
+  commentaryGapMs: Number(process.env.COMMENTARY_GAP_MS) || 10 * 60_000,
+  // Innings summaries: at most one from the AI per gap, about every second innings. The large
+  // model is only the backup, because moderation and Ask depend on it.
+  summaryModels: models(process.env.SUMMARY_MODELS, [SMALL, LARGE]),
+  summaryGapMs: Number(process.env.SUMMARY_GAP_MS) || 10 * 60_000,
   phraseModels: models(process.env.PHRASE_MODELS, [LARGE, SMALL]),
   // Ask the match: at most askLimit questions per fan in any askWindowMs.
   askModels: models(process.env.ASK_MODELS, [LARGE, SMALL]),
