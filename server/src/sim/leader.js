@@ -18,10 +18,12 @@ export function startLeaderElection({ lockId, onElected, onLost, retryMs = 5000 
     // This try's own connection. `client` is the leader's, so a slow old try can see that it
     // no longer leads, and never touches a newer one's lock.
     let mine = null;
+    let led = false;
     let ended = false; // each try ends once, and starts the next one once
     function end(err) {
       if (ended) return;
       ended = true;
+      if (stopped && led) return; // stop() hands the leader's connection back
       if (client === mine) client = null;
       mine?.release(err);
       retryLater();
@@ -32,6 +34,7 @@ export function startLeaderElection({ lockId, onElected, onLost, retryMs = 5000 
       if (stopped) return mine.release(true); // closing the connection frees the lock
       if (!rows[0].ok) return end(); // someone else is leader: hand the connection back, try again later
       client = mine;
+      led = true;
       // We are leader. If our connection dies we lose the lock, so stop leading.
       mine.on('error', (err) => {
         if (client !== mine) return;

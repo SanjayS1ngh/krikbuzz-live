@@ -64,7 +64,7 @@ describe('Innings summary', () => {
     stop = startSummaries({ watching: () => true });
     await playInnings();
     await expect.poll(get).toHaveLength(1);
-    expect((await get())[0]).toMatchObject({ by: 'ai', text: 'A lively innings.' });
+    expect((await get())[0]).toMatchObject({ by: 'ai', text: expect.stringMatching(/^Mumbai Mavericks made .+ to win\. A lively innings\.$/) });
     expect(ai).toHaveBeenCalledTimes(1);
   });
 
@@ -115,9 +115,9 @@ describe('Checking the AI summary', () => {
   const good = [{ fact: 1, text: 'Mehta led the way with 61 off 40.' }, { fact: 2, text: 'Raj took 3 wickets for 25.' }, { fact: 3, text: 'Over 17 brought 17 runs.' }];
   const check = (summary, highlights = good) => checkedSummary({ summary, highlights }, story);
 
-  it('keeps a true one as the AI wrote it', () => {
-    expect(check('Mumbai won by 5 wickets, led by Mehta with 61.')).toEqual({
-      by: 'ai', text: 'Mumbai won by 5 wickets, led by Mehta with 61.', highlights: good.map((h) => h.text),
+  it('tells the result itself, then adds what the AI wrote', () => {
+    expect(check('Mehta led the scoring with 61 off 40.')).toEqual({
+      by: 'ai', text: `${story.result}. Mehta led the scoring with 61 off 40.`, highlights: good.map((h) => h.text),
     });
   });
   it.each([
@@ -127,24 +127,23 @@ describe('Checking the AI summary', () => {
   ])('replaces only the highlight with %s by its fact', (_, bad) => {
     expect(check('Fine.', [bad, good[1], good[2]]).highlights).toEqual([`${story.facts[0]}.`, good[1].text, good[2].text]);
   });
-  it.each([ // Mumbai won
-    'Mumbai fell short as Chennai won.', 'Mumbai Mavericks lost the match.', 'Mumbai were beaten by 5 wickets.', 'A victory for Chennai Chargers.',
-    'A narrow defeat for Mumbai.', 'Chennai beat Mumbai.', 'Mumbai failed to win.', 'Chennai needed 160 to win and won.', 'Mumbai won, then Chennai won.',
-  ])('knows that "%s" is wrong', (line) => expect(check(line).text).toBe(`${story.result}.`));
+
+  const first = { result: 'Mumbai Mavericks made 152/6 in 20.0 overs. Chennai Chargers need 153 to win', facts: story.facts, winner: null };
   it.each([
-    'Mumbai won by 5 wickets.', 'Chennai lost by 5 wickets.', 'Mumbai Mavericks beat Chennai Chargers.', 'Chennai fell short as Mumbai won.', 'Mumbai won as Chennai fell short.',
-    'A victory for Mumbai, a defeat for Chennai.', 'Mumbai defeated Chennai.', 'Chennai were defeated by Mumbai.',
-  ])('and that "%s" is right', (line) => expect(check(line).text).toBe(line));
-  it('allows no winner or missed target before the chase', () => {
-    const first = { result: 'Mumbai Mavericks made 152/6 in 20.0 overs. Chennai Chargers need 153 to win', facts: story.facts, winner: null };
-    const summaryOf = (summary) => checkedSummary({ summary, highlights: good }, first).text;
-    // A real line from the live site, 27 Dec.
-    expect(summaryOf('Mumbai Mavericks finished with 152/6 in 20 overs, falling short of the target. Chennai Chargers now chase 153.')).toBe(`${first.result}.`);
-    expect(summaryOf('Mumbai won with 152.')).toBe(`${first.result}.`);
-    const fine = 'Mumbai Mavericks posted 152/6 in 20 overs. Chennai Chargers need 153 to win.';
-    expect(summaryOf(fine)).toBe(fine);
+    // true or false, the AI doesn't get to say who won
+    'Chennai took the win.', 'Chennai made 160 in 19.2 overs and won.', 'Chennai chased it down.', 'Mumbai won by 5 wickets.', 'Mumbai fell short as Chennai won.',
+    'Mumbai Mavericks lost the match.', 'Mumbai were beaten by 5 wickets.', 'A victory for Chennai Chargers.', 'A narrow defeat for Mumbai.', 'Mumbai lost 5 wickets but won.',
+    // a real line from the live site, 27 Dec
+    'Mumbai Mavericks finished with 152/6 in 20 overs, falling short of the target.',
+  ])('leaves out "%s", in both innings', (line) => {
+    for (const s of [story, first]) expect(checkedSummary({ summary: line, highlights: good }, s).text).toBe(`${s.result}.`);
   });
-  it('replaces a wrong summary by the result', () => expect(check('Chennai won a close one.').text).toBe(`${story.result}.`));
+  it.each(['Mumbai lost 5 wickets on the way.', 'Raj took 3 wickets for 25.', 'They needed 160 to win.'])('keeps "%s", which is no result', (line) => {
+    expect(check(line).text).toBe(`${story.result}. ${line}`);
+  });
+  it('replaces a highlight that states the result by its fact', () => {
+    expect(check('Fine.', [{ fact: 1, text: 'Mehta made 61 as Mumbai won.' }, good[1], good[2]]).highlights[0]).toBe(`${story.facts[0]}.`);
+  });
   it('fills up to three when a highlight is missing, repeated or about nothing', () => {
     for (const third of [[], [good[1]], [{ fact: 9, text: 'Great.' }]]) {
       expect(check('Fine.', [good[0], good[1], ...third]).highlights).toEqual([good[0].text, good[1].text, `${story.facts[2]}.`]);

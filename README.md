@@ -147,7 +147,8 @@ To see web changes as you type, also run `npm run dev` in `web/` and open http:/
     10 minutes (`COMMENTARY_GAP_MS`) and only while someone is watching.
   - Until the bank has a line for a kind of ball, it gets a plain one from our own code; `by` says which (`ai` or `template`).
 - **Innings summary** (`server/src/ai/summary.js`): when an innings ends, our code finds the facts and the AI picks three and
-  words them. Each highlight names its fact and is checked against that one fact: same numbers, same players, right winner.
+  words them. Each highlight names its fact and is checked against that one fact: same numbers, same players. The result
+  itself is always written by our own code, so the AI can't name the wrong winner.
   A wrong one gives way to its fact. The AI writes about every second innings (`SUMMARY_GAP_MS`), to stay inside Groq's
   daily limit; the others are told by our own facts, and only AI ones carry the "AI summary" label. Pushed as `{"type":"summary", ...}`.
 - **Ask by voice** (`web/src/useVoice.js`): the browser's own speech recognition writes the question, and the answer is read

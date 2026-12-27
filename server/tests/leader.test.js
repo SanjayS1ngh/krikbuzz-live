@@ -73,3 +73,15 @@ it('an old start that fails late does not take the lock from the new one', async
   const { rows } = await query("SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND objid = $1 AND granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())", [LOCK]);
   expect(rows[0].n).toBe(1);
 });
+
+it('a start that fails while the server is stopping does no harm', async () => {
+  let fail;
+  election = startLeaderElection({
+    lockId: LOCK, retryMs: 50, onLost() {}, onElected: () => new Promise((_, reject) => { fail = reject; }),
+  });
+  await expect.poll(() => fail).toBeTruthy();
+  await election.stop();
+  fail(new Error('too late')); // released twice would be an unhandled error, which fails the run
+  await new Promise((r) => setTimeout(r, 200));
+  expect((await query('SELECT 1 AS ok')).rows[0].ok).toBe(1);
+});
