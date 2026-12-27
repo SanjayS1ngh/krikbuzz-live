@@ -17,7 +17,8 @@ import { inventedNumbers } from './numbers.js';
 
 const QUIET_GAP_MS = 60 * 60_000; // with nobody watching, one AI summary an hour is enough
 
-const ORDERS = `You write for a cricket app. The user turn is JSON about an innings that just ended: "result" and a numbered list of "facts".
+const ORDERS = `You write for a cricket app. The user turn is JSON about an innings that just ended: "stage", "result" and a numbered list of "facts".
+"stage" says whether this was the first innings, with no target and nobody winning or losing yet, or the chase, when the game is over.
 Write "summary": one or two short sentences, at most 200 characters, on how the innings went, from the result and the facts.
 Write "highlights": the three most interesting facts, each as one lively sentence of at most 110 characters, with the "fact" number it is about.
 Use only what is written there. Copy names and numbers exactly, numbers as digits, and don't work out new ones.
@@ -72,7 +73,7 @@ export function startSummaries({ watching }) {
   return () => bus.off('ball', onBall);
 }
 
-// { result, facts, winner }: true sentences, worked out by our own code.
+// { stage, result, facts, winner }: true sentences, worked out by our own code.
 export function inningsStory(rows) {
   const f = inningsFacts(rows);
   const balls = rows.map(publicBall);
@@ -98,7 +99,8 @@ export function inningsStory(rows) {
   const total = `${f.batting} made ${f.total}`;
   const end = chaseText(last, config.oversPerInnings);
   const result = end ? `${total}. ${end}` : `${total}. ${f.bowling} need ${last.score.runs + 1} to win`;
-  return { result, facts, winner: end?.includes(' won by ') ? end.split(' won by ')[0] : null };
+  const stage = last.score.target === null ? 'first innings: no target yet, the game goes on' : 'chase: the game is over';
+  return { stage, result, facts, winner: end?.includes(' won by ') ? end.split(' won by ')[0] : null };
 }
 
 // "3 fours and 1 six", without the ones there were none of.
@@ -112,7 +114,7 @@ async function writeWithAi(story) {
   try {
     const { result, facts } = story;
     const reply = JSON.parse(await askGroq({
-      models: config.summaryModels, system: ORDERS, data: { result, facts: facts.map((text, i) => ({ fact: i + 1, text })) },
+      models: config.summaryModels, system: ORDERS, data: { stage: story.stage, result, facts: facts.map((text, i) => ({ fact: i + 1, text })) },
       format: FORMAT, maxTokens: 1200, timeoutMs: 12_000, temperature: 0.5,
     }));
     return checkedSummary(reply, story);
@@ -122,6 +124,7 @@ async function writeWithAi(story) {
   }
 }
 
+const OUTCOME = /\b(?:won|wins?|winning|winners?|beat|victor\w*|triumph\w*|los[et]s?|losing|defeat\w*|short|fail\w*|miss(?:ed|ing)?|reach(?:ed|ing)?|chased|successful\w*|defended|collaps\w*|comfortabl\w*)\b/i;
 const PLAYERS = Object.values(TEAMS).flatMap((t) => t.players);
 
 // Keeps the AI's sentences that are true. A wrong one gives way to the plain fact, so one
@@ -154,6 +157,8 @@ export function wrongSentence(text, source, { winner }, longest) {
   if (number !== undefined) return `the number ${number}`;
   const stranger = PLAYERS.find((p) => mentions(text, p) && !source.includes(p));
   if (stranger) return `${stranger} is not in it`;
+  // Before the chase there is nothing to win, lose, reach or miss.
+  if (winner === null && OUTCOME.test(text.replace(/\bto win\b/gi, ''))) return 'an outcome, but nobody has won';
   const claimed = Object.keys(TEAMS).map(teamName).find((t) => new RegExp(`\\b${t.split(' ')[0]}\\b[^.]{0,40}\\b(?:won|wins?|beat|victory|victorious|triumph\\w*)\\b`, 'i').test(text) && !/\bto win\b/i.test(text));
   return claimed && claimed !== winner ? `${claimed} did not win` : null;
 }

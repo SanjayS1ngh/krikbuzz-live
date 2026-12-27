@@ -127,6 +127,15 @@ describe('Checking the AI summary', () => {
   ])('replaces only the highlight with %s by its fact', (_, bad) => {
     expect(check('Fine.', [bad, good[1], good[2]]).highlights).toEqual([`${story.facts[0]}.`, good[1].text, good[2].text]);
   });
+  it('allows no winner or missed target before the chase', () => {
+    const first = { result: 'Mumbai Mavericks made 152/6 in 20.0 overs. Chennai Chargers need 153 to win', facts: story.facts, winner: null };
+    const summaryOf = (summary) => checkedSummary({ summary, highlights: good }, first).text;
+    // A real line from the live site, 27 Dec.
+    expect(summaryOf('Mumbai Mavericks finished with 152/6 in 20 overs, falling short of the target. Chennai Chargers now chase 153.')).toBe(`${first.result}.`);
+    expect(summaryOf('Mumbai won with 152.')).toBe(`${first.result}.`);
+    const fine = 'Mumbai Mavericks posted 152/6 in 20 overs. Chennai Chargers need 153 to win.';
+    expect(summaryOf(fine)).toBe(fine);
+  });
   it('replaces a wrong summary by the result', () => expect(check('Chennai won a close one.').text).toBe(`${story.result}.`));
   it('fills up to three when a highlight is missing, repeated or about nothing', () => {
     for (const third of [[], [good[1]], [{ fact: 9, text: 'Great.' }]]) {
